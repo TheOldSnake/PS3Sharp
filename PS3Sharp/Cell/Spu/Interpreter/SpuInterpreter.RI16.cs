@@ -144,7 +144,7 @@ namespace PS3Sharp.Cell.Spu.Interpreter
             unsafe
             {
                 SpuState* state = spu.State;
-                state->GPR[rt] = SpuRegister.Create(lut[i16]);
+                state->GPR[rt] = new(lut[i16]);
             }
         }
 
@@ -175,7 +175,7 @@ namespace PS3Sharp.Cell.Spu.Interpreter
             {
                 SpuState* state = spu.State;
                 BigEndian<UInt128> value = spu.ReadStorage<BigEndian<UInt128>>(target);
-                state->GPR[rt] = SpuRegister.Create(value);
+                state->GPR[rt] = new(value);
             }
         }
 
@@ -189,7 +189,7 @@ namespace PS3Sharp.Cell.Spu.Interpreter
                 SpuState* state = spu.State;
                 uint target = GetRelativeMemoryTarget(state->PC, instruction);
                 BigEndian<UInt128> value = spu.ReadStorage<BigEndian<UInt128>>(target);
-                state->GPR[rt] = SpuRegister.Create(value);
+                state->GPR[rt] = new(value);
             }
         }
 

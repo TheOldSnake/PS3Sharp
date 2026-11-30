@@ -1059,7 +1059,7 @@ namespace PS3Sharp.Cell.Spu.Interpreter
             {
                 SpuState* state = spu.State;
                 int index = state->GPR[ra].ScalarValue & 0xF;
-                state->GPR[rt] = SpuRegister.Create(lut[index]);
+                state->GPR[rt] = new(lut[index]);
             }
         }
 
@@ -1076,7 +1076,7 @@ namespace PS3Sharp.Cell.Spu.Interpreter
             {
                 SpuState* state = spu.State;
                 int index = state->GPR[ra].ScalarValue & 0xFF;
-                state->GPR[rt] = SpuRegister.Create(lut[index]);
+                state->GPR[rt] = new(lut[index]);
             }
         }
 
@@ -1093,7 +1093,7 @@ namespace PS3Sharp.Cell.Spu.Interpreter
             {
                 SpuState* state = spu.State;
                 int index = state->GPR[ra].ScalarValue & 0xFFFF;
-                state->GPR[rt] = SpuRegister.Create(lut[index]);
+                state->GPR[rt] = new(lut[index]);
             }
         }
 
@@ -1109,7 +1109,7 @@ namespace PS3Sharp.Cell.Spu.Interpreter
                 SpuState* state = spu.State;
                 uint target = (state->GPR[ra].UScalarValue + state->GPR[rb].UScalarValue) & 0x3FFF0;
                 BigEndian<UInt128> value = spu.ReadStorage<BigEndian<UInt128>>(target);
-                state->GPR[rt] = SpuRegister.Create(value);
+                state->GPR[rt] = new(value);
             }
         }
 
@@ -1217,7 +1217,7 @@ namespace PS3Sharp.Cell.Spu.Interpreter
                 int t = (state->GPR[ra].ScalarValue + state->GPR[rb].ScalarValue) & 0xF;
                 int bytePosition = 15 - t; // Big endian indexing
 
-                state->GPR[rt] = SpuRegister.Create(0x1011121314151617, 0x18191A1B1C1D1E1F);
+                state->GPR[rt] = new(0x1011121314151617, 0x18191A1B1C1D1E1F);
                 state->GPR[rt].Bytes[bytePosition] = 0x03;
             }
         }
@@ -1235,7 +1235,7 @@ namespace PS3Sharp.Cell.Spu.Interpreter
                 int t = (state->GPR[ra].ScalarValue + state->GPR[rb].ScalarValue) & 0xE;
                 int hwPosition = 7 - (t >> 1); // Big endian indexing
 
-                state->GPR[rt] = SpuRegister.Create(0x1011121314151617, 0x18191A1B1C1D1E1F);
+                state->GPR[rt] = new(0x1011121314151617, 0x18191A1B1C1D1E1F);
                 state->GPR[rt].UShorts[hwPosition] = 0x0203;
             }
         }
@@ -1253,7 +1253,7 @@ namespace PS3Sharp.Cell.Spu.Interpreter
                 int t = (state->GPR[ra].ScalarValue + state->GPR[rb].ScalarValue) & 0xC;
                 int wPosition = 3 - (t >> 2); // Big endian indexing
 
-                state->GPR[rt] = SpuRegister.Create(0x1011121314151617, 0x18191A1B1C1D1E1F);
+                state->GPR[rt] = new(0x1011121314151617, 0x18191A1B1C1D1E1F);
                 state->GPR[rt].UInts[wPosition] = 0x00010203;
             }
         }
@@ -1269,7 +1269,7 @@ namespace PS3Sharp.Cell.Spu.Interpreter
             {
                 SpuState* state = spu.State;
                 int rotation = state->GPR[rb].ScalarValue & 0x7;
-                state->GPR[rt] = SpuRegister.Create(UInt128.RotateLeft(state->GPR[ra].Value128, rotation));
+                state->GPR[rt] = new(UInt128.RotateLeft(state->GPR[ra].Value128, rotation));
             }
         }
         
@@ -1284,7 +1284,7 @@ namespace PS3Sharp.Cell.Spu.Interpreter
             {
                 SpuState* state = spu.State;
                 int shiftCount = (0 - state->GPR[rb].ScalarValue) & 0x7;
-                state->GPR[rt] = SpuRegister.Create(state->GPR[ra].Value128 >> shiftCount);
+                state->GPR[rt] = new(state->GPR[ra].Value128 >> shiftCount);
             }
         }
 
@@ -1299,7 +1299,7 @@ namespace PS3Sharp.Cell.Spu.Interpreter
             {
                 SpuState* state = spu.State;
                 int shiftCount = state->GPR[rb].ScalarValue & 0x7;
-                state->GPR[rt] = SpuRegister.Create(state->GPR[ra].Value128 << shiftCount);
+                state->GPR[rt] = new(state->GPR[ra].Value128 << shiftCount);
             }
         }
 
@@ -1422,7 +1422,7 @@ namespace PS3Sharp.Cell.Spu.Interpreter
                 int t = (state->GPR[ra].ScalarValue + seI7) & 0xF;
                 int bytePosition = 15 - t; // Big endian indexing
 
-                state->GPR[rt] = SpuRegister.Create(0x1011121314151617, 0x18191A1B1C1D1E1F);
+                state->GPR[rt] = new(0x1011121314151617, 0x18191A1B1C1D1E1F);
                 state->GPR[rt].Bytes[bytePosition] = 0x03;
             }
         }
@@ -1440,7 +1440,7 @@ namespace PS3Sharp.Cell.Spu.Interpreter
                 int t = (state->GPR[ra].ScalarValue + seI7) & 0xE;
                 int hwPosition = 7 - (t >> 1); // Big endian indexing
 
-                state->GPR[rt] = SpuRegister.Create(0x1011121314151617, 0x18191A1B1C1D1E1F);
+                state->GPR[rt] = new(0x1011121314151617, 0x18191A1B1C1D1E1F);
                 state->GPR[rt].UShorts[hwPosition] = 0x0203;
             }
         }
@@ -1458,7 +1458,7 @@ namespace PS3Sharp.Cell.Spu.Interpreter
                 int t = (state->GPR[ra].ScalarValue + seI7) & 0xC;
                 int wPosition = 3 - (t >> 2); // Big endian indexing
 
-                state->GPR[rt] = SpuRegister.Create(0x1011121314151617, 0x18191A1B1C1D1E1F);
+                state->GPR[rt] = new(0x1011121314151617, 0x18191A1B1C1D1E1F);
                 state->GPR[rt].UInts[wPosition] = 0x00010203;
             }
         }
@@ -1476,7 +1476,7 @@ namespace PS3Sharp.Cell.Spu.Interpreter
                 int t = (state->GPR[ra].ScalarValue + seI7) & 0x8;
                 int dwPosition = 1 - (t >> 3); // Big endian indexing
 
-                state->GPR[rt] = SpuRegister.Create(0x1011121314151617, 0x18191A1B1C1D1E1F);
+                state->GPR[rt] = new(0x1011121314151617, 0x18191A1B1C1D1E1F);
                 state->GPR[rt].ULongs[dwPosition] = 0x0001020304050607;
             }
         }
@@ -1491,7 +1491,7 @@ namespace PS3Sharp.Cell.Spu.Interpreter
             unsafe
             {
                 SpuState* state = spu.State;
-                state->GPR[rt] = SpuRegister.Create(UInt128.RotateLeft(state->GPR[ra].Value128, rotation));
+                state->GPR[rt] = new(UInt128.RotateLeft(state->GPR[ra].Value128, rotation));
             }
         }
 
@@ -1505,7 +1505,7 @@ namespace PS3Sharp.Cell.Spu.Interpreter
             unsafe
             {
                 SpuState* state = spu.State;
-                state->GPR[rt] = SpuRegister.Create(state->GPR[ra].Value128 >> shiftCount);
+                state->GPR[rt] = new(state->GPR[ra].Value128 >> shiftCount);
             }
         }
 
@@ -1519,7 +1519,7 @@ namespace PS3Sharp.Cell.Spu.Interpreter
             unsafe
             {
                 SpuState* state = spu.State;
-                state->GPR[rt] = SpuRegister.Create(state->GPR[ra].Value128 << shiftCount);
+                state->GPR[rt] = new(state->GPR[ra].Value128 << shiftCount);
             }
         }
 

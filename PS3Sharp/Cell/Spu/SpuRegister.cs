@@ -43,25 +43,15 @@ namespace PS3Sharp.Cell.Spu
         internal uint UScalarValue => UInts[PreferredSlot];
 
         // Creates the register from UInt128 value
-        internal static SpuRegister Create(UInt128 value)
+        internal SpuRegister(UInt128 value)
         {
-            SpuRegister register = new()
-            {
-                _storage = value,
-            };
-
-            return register;
+            _storage = value;
         }
 
         // Creates the register from 2 ulong values
-        internal static SpuRegister Create(ulong upper, ulong lower)
+        internal SpuRegister(ulong upper, ulong lower)
         {
-            SpuRegister register = new()
-            {
-                _storage = new(upper, lower),
-            };
-
-            return register;
+            _storage = new(upper, lower);
         }
 
         // Creates the register and initializes the preferred slot with a value

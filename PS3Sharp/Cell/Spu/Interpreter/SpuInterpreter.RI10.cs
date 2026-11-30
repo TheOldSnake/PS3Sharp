@@ -235,7 +235,7 @@ namespace PS3Sharp.Cell.Spu.Interpreter
                 uint target = (baseAddress + (uint)seOffset) & 0x3FFF0;
 
                 BigEndian<UInt128> value = spu.ReadStorage<BigEndian<UInt128>>(target);
-                state->GPR[rt] = SpuRegister.Create(value);
+                state->GPR[rt] = new(value);
             }
         }
 
