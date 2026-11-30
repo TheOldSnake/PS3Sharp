@@ -22,7 +22,7 @@ namespace PS3Sharp
         private readonly Lock _threadManagerLock = new();
         private bool _hasCreatedMainThread;
         private bool _hasCreatedRSXThread;
-        private RealitySynthesizer? RSXThread;
+        private RealitySynthesizer? _rsxThread;
         private uint _nextID = 0x1000000;
 
         // _isShuttingDown means the emulator is in a shutdown state
@@ -102,10 +102,10 @@ namespace PS3Sharp
                 throw new InvalidOperationException($"[ThreadManager] Only one RSX thread is allowed");
             }
 
-            RSXThread = new(this, _memoryManager, window, cellGcmSys);
+            _rsxThread = new(this, _memoryManager, window, cellGcmSys);
             _hasCreatedRSXThread = true;
 
-            return RSXThread;
+            return _rsxThread;
         }
 
         internal SpuThread CreateSPUThread(string name, uint id, uint groupID, SysSpu.SysSpuImage img, SysSpu.SysSpuThreadArgument arg, LV2SpuThreadGroup ownerGroup)
@@ -243,13 +243,13 @@ namespace PS3Sharp
 
         private void JoinRSXThread()
         {
-            if (RSXThread == null)
+            if (_rsxThread == null)
             {
                 return;
             }
 
             Console.WriteLine($"[ThreadManager] Attempting to join RSX thread");
-            JoinNativeThread(RSXThread.NativeThread, timeout: true);
+            JoinNativeThread(_rsxThread.NativeThread, timeout: true);
         }
 
         private void JoinNativeThread(Thread thread, bool timeout)
