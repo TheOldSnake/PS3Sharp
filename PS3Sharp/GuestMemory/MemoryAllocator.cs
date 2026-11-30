@@ -68,7 +68,7 @@ namespace PS3Sharp.GuestMemory
                 // Windows simply leaves it committed.
                 uint handle = CreateHandle();
                 void* memory = CommitMemory(virtualAddress, size);
-                MemoryBlock block = MemoryBlock.Create(handle, virtualAddress, size, memory);
+                MemoryBlock block = new(handle, virtualAddress, size, memory);
 
                 AddAllocationBlock(ref block);
                 TotalAllocatedSize += size;
@@ -158,7 +158,7 @@ namespace PS3Sharp.GuestMemory
                 }
 
                 // Create a new block with the new size and native address
-                MemoryBlock newBlock = MemoryBlock.Create(oldBlcok.Handle, oldBlcok.VirtualAddress, newSize, nativePtr);
+                MemoryBlock newBlock = new(oldBlcok.Handle, oldBlcok.VirtualAddress, newSize, nativePtr);
                 AddAllocationBlock(ref newBlock);
 
                 // Return the new block - in case the caller needs to use it
@@ -298,7 +298,7 @@ namespace PS3Sharp.GuestMemory
             RemoveAllocationBlock(ref oldBlock);
 
             uint newAddress = FindAllocatableAddress(destinationStart, oldBlock.Size);
-            MemoryBlock newBlock = MemoryBlock.Create(oldBlock.Handle, newAddress, oldBlock.Size, oldBlock.NativeAddress);
+            MemoryBlock newBlock = new(oldBlock.Handle, newAddress, oldBlock.Size, oldBlock.NativeAddress);
 
             AddAllocationBlock(ref newBlock);
             return newBlock;

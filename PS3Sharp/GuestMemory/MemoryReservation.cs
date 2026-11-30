@@ -4,13 +4,21 @@
     {
         internal readonly struct MemoryReservation
         {
-            internal readonly uint ThreadID { init; get; }
-            internal readonly ulong AddressStart { init; get; }
-            internal readonly ulong Size { init; get; }
+            internal readonly uint ThreadID { get; }
+            internal readonly ulong AddressStart { get; }
+            internal readonly ulong Size { get; }
             internal readonly ulong AddressEnd => AddressStart + Size;
 
             // Registered wake up event for SPU threads
-            internal readonly ManualResetEventSlim? LostReservationEvent { init; get; }
+            internal readonly ManualResetEventSlim? LostReservationEvent { get; }
+
+            internal MemoryReservation(uint threadID, ulong addressStart, ulong size, ManualResetEventSlim? lostReservationEvent)
+            {
+                ThreadID = threadID;
+                AddressStart = addressStart;
+                Size = size;
+                LostReservationEvent = lostReservationEvent;
+            }
 
             internal bool Contains(ulong accessStart, ulong size)
             {

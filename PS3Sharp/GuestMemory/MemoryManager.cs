@@ -132,18 +132,11 @@ namespace PS3Sharp.GuestMemory
 
         internal void ReserveAddress(uint virtualAddress, int size, uint threadId, ManualResetEventSlim? lostReservationEvent = null)
         {
-            MemoryReservation reservation = new()
-            {
-                AddressStart = virtualAddress,
-                Size = (uint)size,
-                ThreadID = threadId,
-                LostReservationEvent = lostReservationEvent
-            };
+            MemoryReservation reservation = new(threadId, virtualAddress, (ulong)size, lostReservationEvent);
 
             using (_memoryLock.EnterScope())
             {
-                // One reservation per thread, apprearently
-                _currentReservations[threadId] = reservation;
+                _currentReservations[threadId] = reservation; // One reservation per thread, apprearently
             }
         }
 

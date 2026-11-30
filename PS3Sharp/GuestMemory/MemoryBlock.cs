@@ -4,23 +4,18 @@
     {
         internal readonly struct MemoryBlock
         {
-            internal readonly uint Handle { init; get; }
-            internal readonly uint VirtualAddress { init;  get; }
-            internal readonly uint Size { init; get; }
+            internal readonly uint Handle { get; }
+            internal readonly uint VirtualAddress { get; }
+            internal readonly uint Size { get; }
             internal readonly uint End => VirtualAddress + Size;
-            internal readonly void* NativeAddress { init; get; }
+            internal readonly void* NativeAddress { get; }
 
-            internal static MemoryBlock Create(uint handle, uint address, uint size, void* nativeAddress)
+            internal MemoryBlock(uint handle, uint virtualAddress, uint size, void* nativeAddress)
             {
-                MemoryBlock block = new()
-                {
-                    Handle = handle,
-                    VirtualAddress = address,
-                    Size = size,
-                    NativeAddress = nativeAddress
-                };
-
-                return block;
+                Handle = handle;
+                VirtualAddress = virtualAddress;
+                Size = size;
+                NativeAddress = nativeAddress;
             }
         }
     }
