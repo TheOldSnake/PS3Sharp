@@ -18,8 +18,9 @@ namespace PS3Sharp.Common
 
     internal readonly struct GuestPtr<T> : IFormattable, ISpanFormattable where T : unmanaged
     {
-        internal readonly uint Address;
+        internal uint Address { get; }
         internal bool IsNullPtr => Address == 0;
+
         internal GuestPtr(uint address)
         {
             Address = address;
@@ -56,8 +57,9 @@ namespace PS3Sharp.Common
     /// </remarks>
     internal readonly struct GuestVoidPtr : IFormattable, ISpanFormattable
     {
-        internal readonly uint Address;
+        internal uint Address { get; }
         internal bool IsNullPtr => Address == 0;
+
         internal GuestVoidPtr(uint address)
         {
             Address = address;
@@ -97,7 +99,7 @@ namespace PS3Sharp.Common
 
     internal readonly struct BigEndianGuestPtr<T> : IPS3Struct, IFormattable, ISpanFormattable where T : unmanaged
     {
-        internal readonly BigEndian<uint> Address;
+        internal BigEndian<uint> Address { get; }
         internal bool IsNullPtr => (uint)Address == 0;
 
         internal BigEndianGuestPtr(uint address)
@@ -140,8 +142,7 @@ namespace PS3Sharp.Common
 
     internal readonly struct BigEndianGuestVoidPtr : IPS3Struct, IFormattable, ISpanFormattable
     {
-        internal readonly BigEndian<uint> Address;
-
+        internal BigEndian<uint> Address { get; }
         internal bool IsNullPtr => (uint)Address == 0;
 
         internal BigEndianGuestVoidPtr(uint address)
