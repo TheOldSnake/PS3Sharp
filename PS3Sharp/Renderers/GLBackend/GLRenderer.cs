@@ -5,7 +5,7 @@ using PS3Sharp.Cell.Rsx;
 using System.Runtime.CompilerServices;
 using System.Runtime.InteropServices;
 
-namespace PS3Sharp
+namespace PS3Sharp.Renderers.GLBackend
 {
     internal sealed class GLRenderer : IDisposable
     {

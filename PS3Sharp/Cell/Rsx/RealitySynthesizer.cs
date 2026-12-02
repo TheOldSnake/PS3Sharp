@@ -2,6 +2,7 @@ using PS3Sharp.Common;
 using PS3Sharp.GuestMemory;
 using PS3Sharp.OS;
 using PS3Sharp.OS.Modules;
+using PS3Sharp.Renderers.GLBackend;
 using System.Collections.Concurrent;
 using System.Diagnostics;
 using System.Runtime.CompilerServices;

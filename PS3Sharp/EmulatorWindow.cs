@@ -5,6 +5,7 @@ using OpenTK.Windowing.Desktop;
 using OpenTK.Windowing.GraphicsLibraryFramework;
 using PS3Sharp.Cell.Ppu.Interpreter;
 using PS3Sharp.FileSystem;
+using PS3Sharp.Renderers.GLBackend;
 
 namespace PS3Sharp
 {
