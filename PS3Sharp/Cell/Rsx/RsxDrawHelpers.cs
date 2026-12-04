@@ -2,6 +2,7 @@ using OpenTK.Graphics.OpenGL4;
 using PS3Sharp.Common;
 using System.Numerics;
 using System.Runtime.CompilerServices;
+using static PS3Sharp.Renderers.IEmulatorRenderer;
 
 namespace PS3Sharp.Cell.Rsx
 {
@@ -11,7 +12,7 @@ namespace PS3Sharp.Cell.Rsx
         {
             // Bind Surface A
             uint surface_a_address = OffsetToAddress(CurrentState.SurfaceAOffset, CurrentState.SurfaceALocation & 1);
-            GLRenderer.SetSurface(surface_a_address);
+            GLRenderer.SetDrawingSurface(surface_a_address);
         }
 
         internal void SetupRenderer(uint vertexCount, uint startOffset = 0)
@@ -44,7 +45,7 @@ namespace PS3Sharp.Cell.Rsx
 
         // Temporary
         private const bool LogShaders = false;
-        private const string LogShadersDirectory = @"C:\Users\Old Snake\Desktop\shaders";
+        private const string LogShadersDirectory = @"shaders\";
         private static int VertexShadersCount = 0;
         private static int FragmentShadersCount = 0;
 
@@ -66,71 +67,38 @@ namespace PS3Sharp.Cell.Rsx
                 }
             });
 
+            // Try to switch to this program
+            ProgramUseResult result = GLRenderer.TryUseProgram(vertexChecksum, fragmentChecksum);
 
-            // Check if we already compiled this program before
-
-            // Fast path, if we have a ready program with these shaders we switch to it
-            if (GLRenderer.CompiledPrograms.TryGetValue((vertexChecksum, fragmentChecksum), out int handle))
+            if (result == ProgramUseResult.AlreadyActive)
             {
-                //Console.WriteLine($"using old program: {handle}");
-                CurrentState.ShaderProgramHasChanged = handle != GLRenderer.CurrentProgramHandle;
-                GLRenderer.SwitchProgram(handle);
                 return;
             }
 
-            int vertexHandle;
-            int fragmentHandle;
-
-            // Check if we can compiled this vertex shader before
-            if (!GLRenderer.CompiledVertexShaders.TryGetValue(vertexChecksum, out vertexHandle))
-            {
-                // Generate and compile vertex shader
-                string vertexSource = _vertexShaderGenerator.GenerateVertexShader();
-                // Console.WriteLine($"vertex shader source: \n{vertexSource}");
-
-                if (LogShaders && Directory.Exists(LogShadersDirectory))
-                {
-                    File.WriteAllText(LogShadersDirectory + $@"\VertexShader{VertexShadersCount++}.txt", vertexSource);
-                }
-
-                vertexHandle = GLRenderer.CompileShader(ShaderType.VertexShader, vertexSource);
-                GLRenderer.CompiledVertexShaders.Add(vertexChecksum, vertexHandle);
-                // Console.WriteLine($"Compiled a new vertex shader:{vertexHandle}");
-            }
-            else
-            {
-                // Console.WriteLine($"using old vertex: {vertexHandle}");
-            }
-
-            // Check if we compiled this fragment shader before
-            if (!GLRenderer.CompiledFragmentShaders.TryGetValue(fragmentChecksum, out fragmentHandle))
-            {
-
-                // Generate and compile fragment shader
-                string fragmentSource = _fragmentShaderGenerator.GenerateFragmentShader();
-                // Console.WriteLine($"fragment shader source: \n{fragmentSource}");
-
-
-                if (LogShaders && Directory.Exists(LogShadersDirectory))
-                {
-                    File.WriteAllText(LogShadersDirectory + $@"\FragmentShader{FragmentShadersCount++}.txt", fragmentSource);
-                }
-
-                fragmentHandle = GLRenderer.CompileShader(ShaderType.FragmentShader, fragmentSource);
-                GLRenderer.CompiledFragmentShaders.Add(fragmentChecksum, fragmentHandle);
-                // Console.WriteLine($"Compiled a new fragment shader: {fragmentHandle}");
-            }
-            else
-            {
-                // Console.WriteLine($"using old fragment: {fragmentHandle}");
-            }
-
-            // Create a new program using these handles, and cache it
-            int newProgram = GLRenderer.CreateAndUseProgram(vertexHandle, fragmentHandle);
-            GLRenderer.CompiledPrograms.Add((vertexChecksum, fragmentChecksum), newProgram);
             CurrentState.ShaderProgramHasChanged = true;
 
-            // Console.WriteLine($"Created a new program: {newProgram}");
+            if (result == ProgramUseResult.Switched)
+            {
+                return;
+            }
+
+            // Program not found
+            // Query the status of both shaders
+            (bool isVertexShaderCompiled, bool isFragmentShaderCompiled) = GLRenderer.AreShadersCompiled(vertexChecksum, fragmentChecksum);
+
+            if (!isVertexShaderCompiled)
+            {
+                string vertexSource = _vertexShaderGenerator.GenerateVertexShader();
+                GLRenderer.CreateVertexProgram(vertexChecksum, vertexSource);
+            }
+
+            if (!isFragmentShaderCompiled)
+            {
+                string fragmentSource = _fragmentShaderGenerator.GenerateFragmentShader();
+                GLRenderer.CreateFragmentProgram(fragmentChecksum, fragmentSource);
+            }
+
+            GLRenderer.CreateProgram(vertexChecksum, fragmentChecksum, useProgram: true);
         }
 
         internal void UploadConstants()
@@ -149,12 +117,12 @@ namespace PS3Sharp.Cell.Rsx
             // uniforms needs to be uploaded again if new shaders use them,
             // we cannot assume that the game will always re upload them via NV308A_COLOR
 
-            foreach (KeyValuePair<uint, OpenTK.Mathematics.Vector4> uniform_pair in CurrentState.AllUniforms)
+            foreach (KeyValuePair<uint, Vector4> uniform_pair in CurrentState.AllUniforms)
             {
                 uint address = uniform_pair.Key;
                 if (_fragmentShaderGenerator.IsUniformInUse(address))
                 {
-                    OpenTK.Mathematics.Vector4 value = uniform_pair.Value;
+                    Vector4 value = uniform_pair.Value;
                     string name = _fragmentShaderGenerator.AddressToUniform(address);
                     GLRenderer.UploadUniform4(name, value);
                 }
@@ -171,13 +139,13 @@ namespace PS3Sharp.Cell.Rsx
 
             if (CurrentState.ViewPortOffsetDirty)
             {
-                GLRenderer.UploadUniform3("viewport_offset", CurrentState.ViewPortOffset.Xyz);
+                GLRenderer.UploadUniform3("viewport_offset", CurrentState.ViewPortOffset.AsVector3());
                 CurrentState.ViewPortOffsetDirty = false;
             }
 
             if (CurrentState.ViewPortScaleDirty)
             {
-                GLRenderer.UploadUniform3("viewport_scale", CurrentState.ViewPortScale.Xyz);
+                GLRenderer.UploadUniform3("viewport_scale", CurrentState.ViewPortScale.AsVector3());
                 CurrentState.ViewPortScaleDirty = false;
             }
         }
@@ -232,7 +200,6 @@ namespace PS3Sharp.Cell.Rsx
 
         internal void SetVertexData(uint vertexCount, uint startOffset)
         {
-
             // Fetch vertex buffers from memory in parallel
             Parallel.For(0, CurrentState.VertexBuffers.Length, location =>
             {
@@ -244,7 +211,6 @@ namespace PS3Sharp.Cell.Rsx
                 }
             });
 
-
             for (int location = 0; location < CurrentState.VertexBuffers.Length; location++)
             {
                 RsxVertexBuffer vertexBuffer = CurrentState.VertexBuffers[location];
@@ -254,20 +220,13 @@ namespace PS3Sharp.Cell.Rsx
                 {
                     GLRenderer.EnableAttrib(location);
 
-                    // Check if we created this vertex buffer before
-                    int handle = TryBindVertexFromCache(location, vertexBuffer);
-
-                    if (handle == -1)
+                    if (!GLRenderer.TryBindVertexBuffer(location, vertexBuffer))
                     {
-                        // Create a vertex buffer and upload data
-                        CreateAndUploadVertexBuffer(location, vertexBuffer);
+                        GLRenderer.CreateVertexBuffer(location, vertexBuffer);
                     }
-
-
                 }
                 else
                 {
-
                     // Check if there is any immediate data that was pushed - we only do floats currently 
                     // This is supposed to be used for Begin/End blocks
 
@@ -275,7 +234,6 @@ namespace PS3Sharp.Cell.Rsx
                     {
                         // TODO handle caching here somehow
                         SetVertexDataImmediate(location, vertexBuffer, vertexCount);
-
                     }
                     else
                     {
@@ -283,19 +241,6 @@ namespace PS3Sharp.Cell.Rsx
                     }
                 }
             }
-        }
-
-        internal void CreateAndUploadVertexBuffer(int location, RsxVertexBuffer vertexBuffer)
-        {
-            // Data is ready in the scratch buffer
-            Span<byte> vertexData = vertexBuffer.GetLastScratchData();
-            int handle = GLRenderer.CreateGLVertexBuffer();
-            GLRenderer.BindBuffer(handle);
-            GLRenderer.SetVertexAttrib(location, (int)vertexBuffer.NumberOfElements, vertexBuffer.AttribType, vertexBuffer.IsNormalized);
-            GLRenderer.UploadBuffer<byte>(vertexData);
-
-            // Add a cache entry
-            GLRenderer.VertexCache.Add(vertexBuffer.CacheKey, handle);
         }
 
         internal void DrawArrays(uint vertexCount, uint first)
@@ -309,7 +254,6 @@ namespace PS3Sharp.Cell.Rsx
                 if (type != PrimitiveType.Quads)
                 {
                     GLRenderer.DrawArrays(type, (int)first, (int)vertexCount);
-
                 }
                 else
                 {
@@ -318,7 +262,6 @@ namespace PS3Sharp.Cell.Rsx
                     GLRenderer.SetIndexList<uint>(quad_indices);
                     GLRenderer.DrawElements(BeginMode.Triangles, quad_indices.Length, DrawElementsType.UnsignedInt);
                 }
-
             }
             else
             {
@@ -330,7 +273,7 @@ namespace PS3Sharp.Cell.Rsx
         {
             // This is very slow and hacky
 
-            Console.WriteLine("[RSX] TODO: VertexDataImmediate");
+            throw new NotImplementedException("[RSX] TODO: VertexDataImmediate");
 
             Span<float> immFinal;
 
@@ -354,11 +297,10 @@ namespace PS3Sharp.Cell.Rsx
                 immFinal = imm;
             }
 
-
-            int handle = GLRenderer.CreateGLVertexBuffer();
-            GLRenderer.BindBuffer(handle);
-            GLRenderer.SetVertexAttrib(location, (int)vertexBuffer.NumberOfElements, vertexBuffer.AttribType, vertexBuffer.IsNormalized);
-            GLRenderer.UploadBuffer<float>(immFinal);
+            //int handle = GLRenderer.CreateGLVertexBuffer();
+            //GLRenderer.BindBuffer(handle);
+            //GLRenderer.SetVertexAttrib(location, (int)vertexBuffer.NumberOfElements, vertexBuffer.AttribType, vertexBuffer.IsNormalized);
+            //GLRenderer.UploadBuffer<float>(immFinal);
         }
 
         internal uint[] BuildQuadIndices(uint quadCount)
@@ -465,162 +407,10 @@ namespace PS3Sharp.Cell.Rsx
                     continue;
                 }
 
-                int glTexHandle;
-
-                // check if it's a render surface
-                if (texture.IsSurface)
+                if (!GLRenderer.TryBindTexture(location, texture))
                 {
-                    glTexHandle = TryBindSurface(location, texture);
-
+                    GLRenderer.CreateTexture(location, texture);
                 }
-                else
-                {
-                    // check if we already created this general texture before
-                    glTexHandle = TryBindTextureFromCache(location, texture);
-                }
-
-                // if both failed create a new texture and upload data
-                if (glTexHandle == -1)
-                {
-                    glTexHandle = CreateAndUploadTexture(location, texture);
-                }
-
-                SetSwizzle(glTexHandle, texture);
-            }
-        }
-
-        internal int CreateAndUploadTexture(int location, RsxTexture texture)
-        {
-            // Data should be ready in the scratch buffer
-            ReadOnlySpan<byte> data = texture.GetLastScratchData();
-
-            // Create GL texture and bind it
-            int glTexHandle = GLRenderer.CreateGLTexture();
-            GLRenderer.BindTextureByHandle(location, glTexHandle, flip: 0);
-
-            int width = (int)texture.Width;
-            int height = (int)texture.Height;
-            PixelInternalFormat pixelInternalFormat = texture.GetPixelInternalFormat();
-
-            // Upload data, this is probably the most expensive operation
-            if (texture.IsCompressed())
-            {
-                InternalFormat internalFormat = texture.GetCompressedInternalFormat();
-                GLRenderer.UploadCompressedTextureData(internalFormat, width, height, data);
-
-            }
-            else
-            {
-                int pitchInBytes = (int)texture.Pitch;
-                int bytesPerPixel = texture.GetBytesPerPixel();
-                int pitchInPixels = pitchInBytes / bytesPerPixel;
-
-                PixelType pixelType = texture.GetPixelType();
-                PixelFormat pixelFormat = texture.GetPixelFormat();
-
-                // For NV40TCL_TEX_FORMAT_FORMAT_R5G6B5
-                bool needsSwapBytes = pixelType == PixelType.UnsignedShort565;
-                GLRenderer.UploadTextureData<byte>(pixelInternalFormat, width, height, pitchInPixels, pixelFormat, pixelType, data, needsSwapBytes);
-            }
-
-            // Set wrap mode and min/mag filters
-            TextureWrapMode wrapS = texture.GetWrapS();
-            TextureWrapMode wrapT = texture.GetWrapT();
-            TextureMinFilter minFilter = texture.GetMinFilter();
-            TextureMagFilter magFilter = texture.GetMagFilter();
-
-            GLRenderer.SetWrapParameters(wrapS, wrapT);
-            GLRenderer.SetFilterParameters(minFilter, magFilter);
-
-            // Generate all MipMap levels
-            GLRenderer.GenerateMipMap();
-
-            // Add the texture to the cache
-            GLRenderer.TextureCache.Add(texture.CacheKey, glTexHandle);
-            return glTexHandle;
-        }
-
-        internal int TryBindVertexFromCache(int location, RsxVertexBuffer vertexBuffer)
-        {
-            if (GLRenderer.VertexCache.TryGetValue(vertexBuffer.CacheKey, out int glvertexHandle))
-            {
-                GLRenderer.BindBuffer(glvertexHandle);
-                GLRenderer.SetVertexAttrib(location, (int)vertexBuffer.NumberOfElements, vertexBuffer.AttribType, vertexBuffer.IsNormalized);
-                return glvertexHandle;
-            }
-
-            return -1;
-        }
-
-        internal int TryBindTextureFromCache(int location, RsxTexture texture)
-        {
-            if (GLRenderer.TextureCache.TryGetValue(texture.CacheKey, out int glTexHandle))
-            {
-                GLRenderer.BindTextureByHandle(location, glTexHandle, flip: 0);
-                return glTexHandle;
-            }
-
-            return -1;
-        }
-
-        internal int TryBindSurface(int location, RsxTexture texture)
-        {
-            int handle = GLRenderer.GetSurfaceTexture(texture.Address);
-
-            if (handle != -1)
-            {
-                GLRenderer.BindTextureByHandle(location, handle, flip: 1);
-            }
-
-            return handle;
-        }
-
-        internal void SetSwizzle(int glTexHandle, RsxTexture texture)
-        {
-            // This code assumes that the texture is already bound
-
-            RsxTexture.Swizzle currentSwizzle = texture.GetSwizzle();
-
-            // Look up swizzle cache for this texture
-            if (GLRenderer.TextureSwizzleCache.TryGetValue(glTexHandle, out RsxTexture.Swizzle lastSwizzle))
-            {
-                bool swizzleChanged = false;
-
-                if (lastSwizzle.R != currentSwizzle.R)
-                {
-                    GLRenderer.SetTextureSwizzleR(currentSwizzle.R);
-                    swizzleChanged = true;
-                }
-
-                if (lastSwizzle.G != currentSwizzle.G)
-                {
-                    GLRenderer.SetTextureSwizzleG(currentSwizzle.G);
-                    swizzleChanged = true;
-                }
-
-                if (lastSwizzle.B != currentSwizzle.B)
-                {
-                    GLRenderer.SetTextureSwizzleB(currentSwizzle.B);
-                    swizzleChanged = true;
-                }
-
-                if (lastSwizzle.A != currentSwizzle.A)
-                {
-                    GLRenderer.SetTextureSwizzleA(currentSwizzle.A);
-                    swizzleChanged = true;
-                }
-
-                if (swizzleChanged)
-                {
-                    GLRenderer.TextureSwizzleCache[glTexHandle] = currentSwizzle;
-                }
-
-            }
-            else
-            {
-                // Set the swizzle parameter and create a cache entry
-                GLRenderer.SetTextureSwizzle(currentSwizzle);
-                GLRenderer.TextureSwizzleCache.Add(glTexHandle, currentSwizzle);
             }
         }
     }

@@ -8,20 +8,22 @@ namespace PS3Sharp.Cell.Rsx
 {
     internal sealed class RsxTexture(RealitySynthesizer rsx)
     {
-        internal struct Swizzle
+        // TODO: Abstract away GL related details
+
+        internal readonly record struct Swizzle
         {
-            internal int A;
-            internal int R;
-            internal int G;
-            internal int B;
+            internal readonly int A { get; init; }
+            internal readonly int R { get; init; }
+            internal readonly int G { get; init; }
+            internal readonly int B { get; init; }
         }
 
-        internal struct TextureCacheKey
+        internal readonly record struct TextureCacheKey
         {
-            internal uint Address;
-            internal uint Width;
-            internal uint Height;
-            internal ulong Hash;
+            internal readonly uint Address { get; init; }
+            internal readonly uint Width { get; init; }
+            internal readonly uint Height { get; init; }
+            internal readonly ulong Hash { get; init; }
         }
 
         private static ReadOnlySpan<int> _swizzleTable => [(int)All.Alpha, (int)All.Red, (int)All.Green, (int)All.Blue];
@@ -196,8 +198,6 @@ namespace PS3Sharp.Cell.Rsx
             int sw_g = ((swizzle >> 4) & 3);
             int sw_b = ((swizzle >> 6) & 3);
 
-            Swizzle swizzleResult;
-
             // Compressed texture
             if (IsCompressed())
             {
@@ -208,22 +208,26 @@ namespace PS3Sharp.Cell.Rsx
             // we use the RED channel for all of them
             if (pixelFormat == Nv40TclTexFormatFormatL8)
             {
-                swizzleResult.A = _swizzleTable[1];
-                swizzleResult.R = _swizzleTable[1];
-                swizzleResult.G = _swizzleTable[1];
-                swizzleResult.B = _swizzleTable[1];
-                return swizzleResult;
+                return new Swizzle 
+                {
+                    A = _swizzleTable[1],
+                    R = _swizzleTable[1],
+                    G = _swizzleTable[1],
+                    B = _swizzleTable[1],
+                };
             }
 
 
             // NV40TCL_TEX_FORMAT_FORMAT_G8B8 
             if (pixelFormat == Nv40TclTexFormatFormatG8b8)
             {
-                swizzleResult.A = _swizzleTable[1]; // R
-                swizzleResult.R = _swizzleTable[2]; // G
-                swizzleResult.G = _swizzleTable[1]; // R
-                swizzleResult.B = _swizzleTable[2]; // G
-                return swizzleResult;
+                return new Swizzle 
+                {
+                    A = _swizzleTable[1], // R
+                    R = _swizzleTable[2], // G
+                    G = _swizzleTable[1], // R
+                    B = _swizzleTable[2]  // G
+                };
             }
 
             // TODO: Handle more special cases
@@ -232,24 +236,24 @@ namespace PS3Sharp.Cell.Rsx
             {
                 // For A8R8G8B8 mode we used BGRA which sets the color channels correctly
                 // We have to reverse the swizzle lookup because our tabel is ARGB, but the indexer is BRGA
-                swizzleResult.A = _swizzleTable[3 - sw_a];
-                swizzleResult.R = _swizzleTable[3 - sw_r];
-                swizzleResult.G = _swizzleTable[3 - sw_g];
-                swizzleResult.B = _swizzleTable[3 - sw_b];
-
+                return new Swizzle
+                {
+                    A = _swizzleTable[3 - sw_a],
+                    R = _swizzleTable[3 - sw_r],
+                    G = _swizzleTable[3 - sw_g],
+                    B = _swizzleTable[3 - sw_b]
+                };
             }
-            else
+
+            // For modes that were uploaded with normal RGBA, the channels are already reversed due to the memory being big endian
+            // so we keep the indexer reversed too, so it matches the channels
+            return new Swizzle
             {
-
-                // For modes that were uploaded with normal RGBA, the channels are already reversed due to the memory being big endian
-                // so we keep the indexer reversed too, so it matches the channels
-                swizzleResult.A = _swizzleTable[sw_a];
-                swizzleResult.R = _swizzleTable[sw_r];
-                swizzleResult.G = _swizzleTable[sw_g];
-                swizzleResult.B = _swizzleTable[sw_b];
-            }
-
-            return swizzleResult;
+                A = _swizzleTable[sw_a],
+                R = _swizzleTable[sw_r],
+                G = _swizzleTable[sw_g],
+                B = _swizzleTable[sw_b]
+            };
         }
 
         internal TextureMinFilter GetMinFilter()
@@ -340,14 +344,17 @@ namespace PS3Sharp.Cell.Rsx
         internal void UpdateHashKey()
         {
             ReadOnlySpan<byte> data = GetLastScratchData();
-            CacheKey.Address = Address;
-            CacheKey.Width = Width;
-            CacheKey.Height = Height;
-            CacheKey.Hash = XxHash3.HashToUInt64(data);
+            CacheKey = new()
+            {
+                Address = Address,
+                Width = Width,
+                Height = Height,
+                Hash = XxHash3.HashToUInt64(data)
+            };
         }
 
         internal void PrintInfo(int location)
-        { // For debugging
+        {
             Console.WriteLine($"Texture[{location}] addr = 0x{Address:X8} w = {Width} h = {Height} pitch = {Pitch} swizzle = 0x{SwizzleValue:X} Format = 0x{Format:X8}");
         }
     }

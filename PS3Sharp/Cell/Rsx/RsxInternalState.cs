@@ -1,6 +1,6 @@
 using OpenTK.Graphics.OpenGL4;
-using OpenTK.Mathematics;
 using PS3Sharp.GuestMemory;
+using System.Numerics;
 
 namespace PS3Sharp.Cell.Rsx
 {
@@ -38,7 +38,7 @@ namespace PS3Sharp.Cell.Rsx
         internal bool ShaderProgramHasChanged { get; set; }
         internal Dictionary<uint, Vector4> AllUniforms { get; } = [];   // Dictionary of all uniforms and their values
 
-        internal Vector2i SurfaceClip { get; set; }
+        internal Vector2 SurfaceClip { get; set; }
         internal bool SurfaceClipDirty { get; set; }
 
         internal Vector4 ViewPortOffset { get; set; }

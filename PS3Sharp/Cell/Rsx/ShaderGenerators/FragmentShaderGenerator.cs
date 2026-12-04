@@ -587,7 +587,7 @@ namespace PS3Sharp.Cell.Rsx
                     const uint sizeOfVector = (4 * sizeof(uint));
 
                     //Check if there's a uniform for this address
-                    Dictionary<uint, OpenTK.Mathematics.Vector4> uniformsDict = _rsx.CurrentState.AllUniforms;
+                    Dictionary<uint, Vector4> uniformsDict = _rsx.CurrentState.AllUniforms;
                     if (uniformsDict.ContainsKey(_currentAddress))
                     {
 

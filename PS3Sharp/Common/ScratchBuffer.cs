@@ -36,6 +36,7 @@ namespace PS3Sharp.Common
             return MemoryMarshal.Cast<byte, T>(_data.AsSpan(0, requiredSize));
         }
 
+        // this is a bad api
         internal Span<T> GetLastRequestedBuffer<T>() where T : unmanaged
         {
             return MemoryMarshal.Cast<byte, T>(_data.AsSpan(0, LastLength));

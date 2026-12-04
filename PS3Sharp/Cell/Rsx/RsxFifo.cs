@@ -1,7 +1,7 @@
 ﻿using OpenTK.Graphics.OpenGL4;
-using OpenTK.Mathematics;
 using PS3Sharp.Cell.Ppu.Interpreter;
 using PS3Sharp.Common;
+using System.Numerics;
 using System.Runtime.CompilerServices;
 
 namespace PS3Sharp.Cell.Rsx
@@ -594,7 +594,8 @@ namespace PS3Sharp.Cell.Rsx
 
             if (CurrentState.FrameDirty)
             {
-                GLRenderer.BlitFBO();
+                // This is probably inaccurate
+                GLRenderer.DrawFrame(1280, 720);
                 CurrentState.FrameDirty = false;
             }
 
@@ -683,21 +684,13 @@ namespace PS3Sharp.Cell.Rsx
         private void Primitive3DColorMask(Queue<BigEndian<uint>> param)
         {
             uint colorMask = param.Dequeue();
+
             bool r = (colorMask & GcmColorMaskR) > 0;
             bool g = (colorMask & GcmColorMaskG) > 0;
             bool b = (colorMask & GcmColorMaskB) > 0;
             bool a = (colorMask & GcmColorMaskA) > 0;
 
-            bool hasChanged =
-                GLRenderer.ColorMaskR != r ||
-                GLRenderer.ColorMaskG != g ||
-                GLRenderer.ColorMaskB != b ||
-                GLRenderer.ColorMaskA != a;
-
-            if (hasChanged)
-            {
-                GLRenderer.SetColorMask(r, g, b, a);
-            }
+            GLRenderer.SetColorMask(r, g, b, a);
         }
 
         private void Primitive3DFogColor(Queue<BigEndian<uint>> param)
@@ -889,7 +882,7 @@ namespace PS3Sharp.Cell.Rsx
 
             if (width != CurrentState.SurfaceClip[0])
             {
-                Vector2i surfaceClip = CurrentState.SurfaceClip;
+                Vector2 surfaceClip = CurrentState.SurfaceClip;
                 surfaceClip[0] = width;
                 CurrentState.SurfaceClip = surfaceClip;
                 CurrentState.SurfaceClipDirty = true;
@@ -907,11 +900,12 @@ namespace PS3Sharp.Cell.Rsx
 
             if (height != CurrentState.SurfaceClip[1])
             {
-                Vector2i surfaceClip = CurrentState.SurfaceClip;
+                Vector2 surfaceClip = CurrentState.SurfaceClip;
                 surfaceClip[1] = height;
                 CurrentState.SurfaceClip = surfaceClip;
                 CurrentState.SurfaceClipDirty = true;
             }
+
             //Console.WriteLine($"[RSX] Surface Clip height = {height}");
         }
 
@@ -930,16 +924,7 @@ namespace PS3Sharp.Cell.Rsx
             float b = ((color >> 16) & 0xFF) / 255.0f;
             float a = ((color >> 24) & 0xFF) / 255.0f;
 
-            bool hasChanged =
-                GLRenderer.ClearColorR != r ||
-                GLRenderer.ClearColorG != g ||
-                GLRenderer.ClearColorB != b ||
-                GLRenderer.ClearColorA != a;
-
-            if (hasChanged)
-            {
-                GLRenderer.SetClearColor(r, g, b, a);
-            }
+            GLRenderer.SetClearColor(r, g, b, a);
         }
 
         private void ClearValueDepth(Queue<BigEndian<uint>> param)
@@ -1214,16 +1199,7 @@ namespace PS3Sharp.Cell.Rsx
             float b = ((color >> 16) & 0xFF) / 255.0f;
             float a = ((color >> 24) & 0xFF) / 255.0f;
 
-            bool hasChanged =
-                GLRenderer.BlendColorR != r ||
-                GLRenderer.BlendColorG != g ||
-                GLRenderer.BlendColorB != b ||
-                GLRenderer.BlendColorA != a;
-
-            if (hasChanged)
-            {
-                GLRenderer.SetBlendColor(r, g, b, a);
-            }
+            GLRenderer.SetBlendColor(r, g, b, a);
         }
 
         private void BlendEquation(Queue<BigEndian<uint>> param)
