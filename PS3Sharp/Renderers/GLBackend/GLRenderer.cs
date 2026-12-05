@@ -389,12 +389,12 @@ namespace PS3Sharp.Renderers.GLBackend
             // TODO: All of these converters should be on the renderer side
             int width = (int)texture.Width;
             int height = (int)texture.Height;
-            PixelInternalFormat pixelInternalFormat = texture.GetPixelInternalFormat();
+            PixelInternalFormat pixelInternalFormat = GetPixelInternalFormat(texture);
 
             // Upload data, this is probably the most expensive operation
             if (texture.IsCompressed())
             {
-                InternalFormat internalFormat = texture.GetCompressedInternalFormat();
+                InternalFormat internalFormat = GetCompressedInternalFormat(texture);
                 UploadCompressedTextureData(internalFormat, width, height, data);
             }
             else
@@ -403,8 +403,8 @@ namespace PS3Sharp.Renderers.GLBackend
                 int bytesPerPixel = texture.GetBytesPerPixel();
                 int pitchInPixels = pitchInBytes / bytesPerPixel;
 
-                PixelType pixelType = texture.GetPixelType();
-                PixelFormat pixelFormat = texture.GetPixelFormat();
+                PixelType pixelType = GetPixelType(texture);
+                PixelFormat pixelFormat = GetPixelFormat(texture);
 
                 // For NV40TCL_TEX_FORMAT_FORMAT_R5G6B5
                 bool needsSwapBytes = pixelType == PixelType.UnsignedShort565;
@@ -412,17 +412,17 @@ namespace PS3Sharp.Renderers.GLBackend
             }
 
             // Set wrap mode and min/mag filters and swizzle
-            TextureWrapMode wrapS = texture.GetWrapS();
-            TextureWrapMode wrapT = texture.GetWrapT();
-            TextureMinFilter minFilter = texture.GetMinFilter();
-            TextureMagFilter magFilter = texture.GetMagFilter();
-            RsxTexture.Swizzle swizzle = texture.GetSwizzle();
+            TextureWrapMode wrapS = GetWrapS(texture);
+            TextureWrapMode wrapT = GetWrapT(texture);
+            TextureMinFilter minFilter = GetMinFilter(texture);
+            TextureMagFilter magFilter = GetMagFilter(texture);
+            RsxTexture.Swizzle rsxSwizzle = texture.GetSwizzle();
 
             GL.TexParameter(TextureTarget.Texture2D, TextureParameterName.TextureWrapS, (int)wrapS);
             GL.TexParameter(TextureTarget.Texture2D, TextureParameterName.TextureWrapT, (int)wrapT);
             GL.TexParameter(TextureTarget.Texture2D, TextureParameterName.TextureMinFilter, (int)minFilter);
             GL.TexParameter(TextureTarget.Texture2D, TextureParameterName.TextureMagFilter, (int)magFilter);
-            SetTextureSwizzle(handle, swizzle);
+            SetTextureSwizzle(handle, rsxSwizzle);
 
             // Generate all MipMap levels
             GL.GenerateMipmap(GenerateMipmapTarget.Texture2D);
@@ -449,15 +449,15 @@ namespace PS3Sharp.Renderers.GLBackend
             _gameWindow.SwapBuffers();
         }
 
-        private void SetTextureSwizzle(int textureHandle, RsxTexture.Swizzle swizzle)
+        private void SetTextureSwizzle(int textureHandle, RsxTexture.Swizzle rsxSwizzle)
         {
-            if (!_cache.TryGetTextureSwizzle(textureHandle, out RsxTexture.Swizzle oldSwizzle) || oldSwizzle != swizzle)
+            if (!_cache.TryGetTextureSwizzle(textureHandle, out RsxTexture.Swizzle oldSwizzle) || oldSwizzle != rsxSwizzle)
             {
-                GL.TexParameter(TextureTarget.Texture2D, TextureParameterName.TextureSwizzleR, swizzle.R);
-                GL.TexParameter(TextureTarget.Texture2D, TextureParameterName.TextureSwizzleG, swizzle.G);
-                GL.TexParameter(TextureTarget.Texture2D, TextureParameterName.TextureSwizzleB, swizzle.B);
-                GL.TexParameter(TextureTarget.Texture2D, TextureParameterName.TextureSwizzleA, swizzle.A);
-                _cache.AddTextureSwizzle(textureHandle, swizzle);
+                GL.TexParameter(TextureTarget.Texture2D, TextureParameterName.TextureSwizzleR, GLSwizzleTable[(int)rsxSwizzle.R]);
+                GL.TexParameter(TextureTarget.Texture2D, TextureParameterName.TextureSwizzleG, GLSwizzleTable[(int)rsxSwizzle.G]);
+                GL.TexParameter(TextureTarget.Texture2D, TextureParameterName.TextureSwizzleB, GLSwizzleTable[(int)rsxSwizzle.B]);
+                GL.TexParameter(TextureTarget.Texture2D, TextureParameterName.TextureSwizzleA, GLSwizzleTable[(int)rsxSwizzle.A]);
+                _cache.AddTextureSwizzle(textureHandle, rsxSwizzle);
             }
         }
 
