@@ -7,7 +7,7 @@ namespace PS3Sharp.Cell.Rsx
 {
     internal sealed class RsxIndexArray
     {
-        internal enum IndexArrayType
+        internal enum IndexArrayType : int
         {
             IndexArrayI32 = 0,
             IndexArrayI16 = 1
@@ -36,7 +36,9 @@ namespace PS3Sharp.Cell.Rsx
                     max = GetMax<ushort>();
                     break;
 
-                default: // TODO
+                case IndexArrayType.IndexArrayI32: // TODO
+
+                default:
                     throw new Exception($"[TODO] Unimplemented IndexArrayType: {Type}");
             }
 
