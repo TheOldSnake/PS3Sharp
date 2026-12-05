@@ -341,15 +341,7 @@ namespace PS3Sharp.Renderers.GLBackend
             int handle = GL.GenBuffer();
             GL.BindBuffer(BufferTarget.ArrayBuffer, handle);
 
-            GL.VertexAttribPointer(
-               index: location,          // layout(location = X)
-               size: (int)vertexBuffer.NumberOfElements,
-               type: GetAttribPointerType(vertexBuffer),
-               normalized: vertexBuffer.IsNormalized,
-               stride: 0,
-               offset: 0
-            );
-
+            SetVertexAttributes(location, vertexBuffer);
             GL.BufferData(BufferTarget.ArrayBuffer, vertexData.Length, ref MemoryMarshal.GetReference(vertexData), BufferUsageHint.StreamDraw);
 
             // Add a cache entry
@@ -362,15 +354,7 @@ namespace PS3Sharp.Renderers.GLBackend
             {
                 // we should add a check, this handle might be already bound
                 GL.BindBuffer(BufferTarget.ArrayBuffer, handle);
-
-                GL.VertexAttribPointer(
-                   index: location,          // layout(location = X)
-                   size: (int)vertexBuffer.NumberOfElements,
-                   type: GetAttribPointerType(vertexBuffer),
-                   normalized: vertexBuffer.IsNormalized,
-                   stride: 0,
-                   offset: 0
-                );
+                SetVertexAttributes(location, vertexBuffer);
 
                 return true;
             }
@@ -549,6 +533,22 @@ namespace PS3Sharp.Renderers.GLBackend
             GL.TexParameter(TextureTarget.Texture2D, TextureParameterName.TextureSwizzleG, GLSwizzleTable[(int)rsxSwizzle.G]);
             GL.TexParameter(TextureTarget.Texture2D, TextureParameterName.TextureSwizzleB, GLSwizzleTable[(int)rsxSwizzle.B]);
             GL.TexParameter(TextureTarget.Texture2D, TextureParameterName.TextureSwizzleA, GLSwizzleTable[(int)rsxSwizzle.A]);
+        }
+
+        private static void SetVertexAttributes(int location, RsxVertexBuffer vertexBuffer)
+        {
+            int size = vertexBuffer.IsCompressed ? 3 : (int)vertexBuffer.NumberOfElements;
+            bool isNormalized = !vertexBuffer.IsCompressed && vertexBuffer.IsNormalized;
+            VertexAttribPointerType attribType = GetAttribPointerType(vertexBuffer);
+
+            GL.VertexAttribPointer(
+               index: location,          // layout(location = X)
+               size: size,
+               type: attribType,
+               normalized: isNormalized,
+               stride: 0,
+               offset: 0
+            );
         }
 
         private static Surface CreateSurface()

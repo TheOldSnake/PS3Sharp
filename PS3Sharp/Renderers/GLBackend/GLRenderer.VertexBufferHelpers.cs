@@ -16,7 +16,7 @@ namespace PS3Sharp.Renderers.GLBackend
                 VertexFormatType.NormalizedUnsigned8 => VertexAttribPointerType.UnsignedByte,
                 VertexFormatType.Signed16 => VertexAttribPointerType.Short,
                 VertexFormatType.Unsigned8 => VertexAttribPointerType.UnsignedByte,
-                VertexFormatType.Compressed32 => VertexAttribPointerType.Float, // Todo
+                VertexFormatType.Compressed32 => VertexAttribPointerType.UnsignedInt10F11F11FRev,
 
                 VertexFormatType.Undefined => throw new InvalidDataException($"Undefined vertex attribute type"),
 

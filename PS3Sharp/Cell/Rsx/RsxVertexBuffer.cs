@@ -38,6 +38,7 @@ namespace PS3Sharp.Cell.Rsx
         internal uint NumberOfElements { get; set; }
         internal uint Stride { get; set; }
         internal bool IsNormalized { get; set; }
+        internal bool IsCompressed => AttribType == VertexFormatType.Compressed32;
 
         // Immediate data is currently only for floats
         internal List<float> ImmediateData { get; } = [];
@@ -66,6 +67,12 @@ namespace PS3Sharp.Cell.Rsx
 
         internal void FetchVertexData(uint vertexCount, uint startOffset)
         {
+            if (AttribType == VertexFormatType.Compressed32)
+            {
+                FetchCompressedVertexBufferData(vertexCount, startOffset);
+                return;
+            }
+
             switch (AttribType)
             {
                 case VertexFormatType.NormalizedSigned16:
@@ -76,10 +83,6 @@ namespace PS3Sharp.Cell.Rsx
 
                 case VertexFormatType.Float32:
                     FetchVertexBufferData<float>(vertexCount, startOffset);
-                    break;
-
-                case VertexFormatType.Compressed32: // Todo
-                    FetchVertexBufferData<uint>(vertexCount, startOffset);
                     break;
 
                 case VertexFormatType.NormalizedUnsigned8:
@@ -95,7 +98,17 @@ namespace PS3Sharp.Cell.Rsx
             }
         }
 
-        internal void FetchVertexBufferData<T>(uint vertexCount, uint startOffset) where T : unmanaged
+        internal void UpdateHashKey()
+        {
+            Span<byte> data = GetLastScratchData();
+            CacheKey.Address = BufferAddress;
+            CacheKey.Type = (uint)AttribType;
+            CacheKey.NumberOfElements = NumberOfElements;
+            CacheKey.Stride = Stride;
+            CacheKey.Hash = XxHash3.HashToUInt64(data);
+        }
+
+        private void FetchVertexBufferData<T>(uint vertexCount, uint startOffset) where T : unmanaged
         {
             uint bufferAddress = BufferAddress;
             uint elementsPerUnitCount = NumberOfElements;
@@ -130,18 +143,36 @@ namespace PS3Sharp.Cell.Rsx
             }
         }
 
-        internal void UpdateHashKey()
+        private void FetchCompressedVertexBufferData(uint vertexCount, uint startOffset)
         {
-            Span<byte> data = GetLastScratchData();
-            CacheKey.Address = BufferAddress;
-            CacheKey.Type = (uint)AttribType;
-            CacheKey.NumberOfElements = NumberOfElements;
-            CacheKey.Stride = Stride;
-            CacheKey.Hash = XxHash3.HashToUInt64(data);
+            uint bufferAddress = BufferAddress;
+            uint elementsPerVertex = NumberOfElements;
+            uint stride = Stride;
+
+            if (elementsPerVertex != 1)
+            {
+                throw new InvalidOperationException($"Unexpected number of elements for CMP32: {elementsPerVertex}");
+            }
+
+            bufferAddress += startOffset * stride;     // advance by the start amount of verts
+            int totalElements = (int)vertexCount;
+
+            // Write into a span over the scratch buffer
+            Span<uint> vertexData = GetScratchData<uint>(totalElements);
+
+            // Fill in the data
+            int dataIndex = 0;
+
+            for (uint vertex = 0; vertex < vertexCount; vertex++)
+            {
+                uint address = bufferAddress + (vertex * stride);
+                uint data = _memoryManager.Read<BigEndian<uint>>(address);
+                vertexData[dataIndex++] = data;
+            }
         }
 
         internal void PrintInfo(int location)
-        { // For debugging
+        { 
             string inputName = VertexShaderGenerator.InputNames[location];
             Console.WriteLine($"[RSX] Setting up vertex buffer {location} ({inputName}) - type = {AttribType}, address = 0x{BufferAddress:X8}, n_elements = {NumberOfElements}, stride = {Stride}");
         }
