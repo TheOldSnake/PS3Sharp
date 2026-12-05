@@ -1,4 +1,3 @@
-using OpenTK.Graphics.OpenGL4;
 using PS3Sharp.Common;
 using PS3Sharp.GuestMemory;
 using System.IO.Hashing;
@@ -18,12 +17,24 @@ namespace PS3Sharp.Cell.Rsx
             internal ulong Hash;
         }
 
+        internal enum VertexFormatType : int
+        {
+            Undefined = 0,
+            NormalizedSigned16 = 1,
+            Float32 = 2,
+            Float16 = 3,
+            NormalizedUnsigned8 = 4,
+            Signed16 = 5,
+            Compressed32 = 6,
+            Unsigned8 = 7
+        }
+
         private readonly MemoryManager _memoryManager;
 
         // Attributes 
         internal bool IsEnabled { get; set; }
         internal uint BufferAddress { get; set; }
-        internal VertexAttribPointerType AttribType { get; set; }
+        internal VertexFormatType AttribType { get; set; }
         internal uint NumberOfElements { get; set; }
         internal uint Stride { get; set; }
         internal bool IsNormalized { get; set; }
@@ -57,25 +68,30 @@ namespace PS3Sharp.Cell.Rsx
         {
             switch (AttribType)
             {
-                case VertexAttribPointerType.Float:
-                    FetchVertexBufferData<float>(vertexCount, startOffset);
-                    break;
-
-                //use ushort because half float is 2 bytes
-                case VertexAttribPointerType.HalfFloat:
+                case VertexFormatType.NormalizedSigned16:
+                case VertexFormatType.Float16:
+                case VertexFormatType.Signed16:
                     FetchVertexBufferData<ushort>(vertexCount, startOffset);
                     break;
 
-                case VertexAttribPointerType.UnsignedByte:
+                case VertexFormatType.Float32:
+                    FetchVertexBufferData<float>(vertexCount, startOffset);
+                    break;
+
+                case VertexFormatType.Compressed32: // Todo
+                    FetchVertexBufferData<uint>(vertexCount, startOffset);
+                    break;
+
+                case VertexFormatType.NormalizedUnsigned8:
+                case VertexFormatType.Unsigned8:
                     FetchVertexBufferData<byte>(vertexCount, startOffset);
                     break;
 
-                case VertexAttribPointerType.Short:
-                    FetchVertexBufferData<short>(vertexCount, startOffset);
-                    break;
+                case VertexFormatType.Undefined:
+                    throw new InvalidOperationException($"[RSX] Undefined AttribType");
 
                 default:
-                    throw new Exception($"[RSX] Unhandled AttribType: {AttribType}");
+                    throw new NotImplementedException($"[RSX] Unhandled AttribType: {AttribType}");
             }
         }
 

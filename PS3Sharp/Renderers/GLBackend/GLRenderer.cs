@@ -344,7 +344,7 @@ namespace PS3Sharp.Renderers.GLBackend
             GL.VertexAttribPointer(
                index: location,          // layout(location = X)
                size: (int)vertexBuffer.NumberOfElements,
-               type: vertexBuffer.AttribType,
+               type: GetAttribPointerType(vertexBuffer),
                normalized: vertexBuffer.IsNormalized,
                stride: 0,
                offset: 0
@@ -362,10 +362,11 @@ namespace PS3Sharp.Renderers.GLBackend
             {
                 // we should add a check, this handle might be already bound
                 GL.BindBuffer(BufferTarget.ArrayBuffer, handle);
+
                 GL.VertexAttribPointer(
                    index: location,          // layout(location = X)
                    size: (int)vertexBuffer.NumberOfElements,
-                   type: vertexBuffer.AttribType,
+                   type: GetAttribPointerType(vertexBuffer),
                    normalized: vertexBuffer.IsNormalized,
                    stride: 0,
                    offset: 0

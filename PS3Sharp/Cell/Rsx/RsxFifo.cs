@@ -3,6 +3,7 @@ using PS3Sharp.Cell.Ppu.Interpreter;
 using PS3Sharp.Common;
 using System.Numerics;
 using System.Runtime.CompilerServices;
+using static PS3Sharp.Cell.Rsx.RsxVertexBuffer;
 
 namespace PS3Sharp.Cell.Rsx
 {
@@ -1300,43 +1301,21 @@ namespace PS3Sharp.Cell.Rsx
         private void VertexFormat(uint methodRegister, Queue<BigEndian<uint>> param)
         {
             // Verex Buffer format
-
             uint location = (methodRegister - Nv40TclVtxfmt0) >> 2;
 
             uint format = param.Dequeue();
-            uint type = format & 0xF;
+            VertexFormatType type = (VertexFormatType)(format & 0xF);
             uint elements = (format >> 4) & 0xF;
             uint stride = (format >> 8) & 0xFF;
-            uint frequency = (format >> 16) & 0xFFFFF;
+            uint frequency = (format >> 16) & 0xFFFFF;  // todo
+            bool isNormalized = type == VertexFormatType.NormalizedSigned16 || type == VertexFormatType.NormalizedUnsigned8;
 
-            VertexAttribPointerType dtype;
-            bool isNormalized = type == 1 || type == 4;
-
-            switch (type)
-            {
-                case 1: dtype = VertexAttribPointerType.Short; break;
-                case 2: dtype = VertexAttribPointerType.Float; break;
-                case 3: dtype = VertexAttribPointerType.HalfFloat; break;
-                case 4: dtype = VertexAttribPointerType.UnsignedByte; break;
-                case 5: dtype = VertexAttribPointerType.Short; break;
-                case 7: dtype = VertexAttribPointerType.UnsignedByte; break;
-
-                case 6: //??
-
-                // default to float
-                default:
-                    dtype = VertexAttribPointerType.Float;
-                    //throw new NotImplementedException($"[RSX] vertex buffer type = 0x{type:X}");
-                    break;
-            }
-
-            CurrentState.VertexBuffers[location].AttribType = dtype;
+            CurrentState.VertexBuffers[location].AttribType = type;
             CurrentState.VertexBuffers[location].IsNormalized = isNormalized;
             CurrentState.VertexBuffers[location].NumberOfElements = elements;
             CurrentState.VertexBuffers[location].Stride = stride;
             CurrentState.VertexBuffers[location].IsEnabled = elements > 0;
 
-            //GLRenderer.SetVertexAttrib(location, (int)elements, dtype, isNormalized);
             //Console.WriteLine($"RSX NV40TCL_VTXFMT type = {dtype} elements = {elements} stride = {stride} frequency = {frequency} isNormalized: {isNormalized} location = {location}");
         }
 
@@ -1361,7 +1340,7 @@ namespace PS3Sharp.Cell.Rsx
             float w = Unsafe.BitCast<uint, float>(param.Dequeue());
 
             CurrentState.VertexBuffers[location].NumberOfElements = 4; // vec4
-            CurrentState.VertexBuffers[location].AttribType = VertexAttribPointerType.Float;
+            CurrentState.VertexBuffers[location].AttribType = VertexFormatType.Float32;
             CurrentState.VertexBuffers[location].IsNormalized = false;
 
             CurrentState.VertexBuffers[location].ImmediateData.Add(x);
@@ -1381,7 +1360,7 @@ namespace PS3Sharp.Cell.Rsx
             float y = Unsafe.BitCast<uint, float>(param.Dequeue());
 
             CurrentState.VertexBuffers[location].NumberOfElements = 2; // vec2
-            CurrentState.VertexBuffers[location].AttribType = VertexAttribPointerType.Float;
+            CurrentState.VertexBuffers[location].AttribType = VertexFormatType.Float32;       
             CurrentState.VertexBuffers[location].IsNormalized = false;
 
             CurrentState.VertexBuffers[location].ImmediateData.Add(x);
