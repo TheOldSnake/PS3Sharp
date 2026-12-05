@@ -12,7 +12,7 @@ namespace PS3Sharp.Cell.Rsx
         internal uint CurrentSemaphoreLocation { get; set; }
         internal RsxVertexBuffer[] VertexBuffers { get; } = new RsxVertexBuffer[16];
         internal RsxTexture[] Textures { get; } = new RsxTexture[16];
-        internal RsxElementBuffer ElementBuffer { get; }
+        internal RsxIndexArray IndexArray { get; }
 
         internal uint PointX { get; set; }
         internal uint PointY { get; set; }
@@ -135,7 +135,7 @@ namespace PS3Sharp.Cell.Rsx
         internal RsxInternalState(MemoryManager memoryManager)
         {
             _memoryManager = memoryManager;
-            ElementBuffer = new RsxElementBuffer(_memoryManager);
+            IndexArray = new RsxIndexArray(_memoryManager);
         }
     }
 }

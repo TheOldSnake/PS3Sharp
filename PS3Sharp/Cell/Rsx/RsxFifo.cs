@@ -3,6 +3,7 @@ using PS3Sharp.Cell.Ppu.Interpreter;
 using PS3Sharp.Common;
 using System.Numerics;
 using System.Runtime.CompilerServices;
+using static PS3Sharp.Cell.Rsx.RsxIndexArray;
 using static PS3Sharp.Cell.Rsx.RsxVertexBuffer;
 
 namespace PS3Sharp.Cell.Rsx
@@ -1373,15 +1374,10 @@ namespace PS3Sharp.Cell.Rsx
             uint loc_type = param.Dequeue();
 
             uint loc = loc_type & 0xF;
-            uint type = loc_type >> 4;
+            IndexArrayType type = (IndexArrayType)(loc_type >> 4);
 
-            CurrentState.ElementBuffer.BufferAddress = OffsetToAddress(offset, loc);
-
-            switch (type)
-            {
-                case 1: CurrentState.ElementBuffer.ElementBufferType = DrawElementsType.UnsignedShort; break;
-                default: throw new Exception($"unimplemented ElementBufferType = {type}");
-            }
+            CurrentState.IndexArray.BufferAddress = OffsetToAddress(offset, loc);
+            CurrentState.IndexArray.Type = type;
 
             //Console.WriteLine($"RSX NV40TCL_VB_INDEX_BATCH_OFFSET param_count = {command.MethodCount} offset = {offset:X} loc = {loc:X} type = {type:X} ");
         }
@@ -1453,9 +1449,9 @@ namespace PS3Sharp.Cell.Rsx
             //        break;
             //}
 
-            CurrentState.ElementBuffer.Reset();
-            uint maxIndex = CurrentState.ElementBuffer.SetupElementBuffer(param);
-            Span<byte> data = CurrentState.ElementBuffer.GetLastScratchData();
+            CurrentState.IndexArray.Reset();
+            uint maxIndex = CurrentState.IndexArray.SetupIndexArray(param);
+            Span<byte> data = CurrentState.IndexArray.GetLastScratchData();
 
             // Set up vertex array and draw
             // we don't know the total vertices in the vertex buffer,
@@ -1467,7 +1463,7 @@ namespace PS3Sharp.Cell.Rsx
             GLRenderer.SetIndexList<byte>(data);
 
             // Draw
-            GLRenderer.DrawElements(CurrentState.BeginMode, (int)CurrentState.ElementBuffer.TotalElements, CurrentState.ElementBuffer.ElementBufferType);
+            GLRenderer.DrawElements(CurrentState.BeginMode, (int)CurrentState.IndexArray.TotalElements, CurrentState.IndexArray.Type);
             CurrentState.FrameDirty = true;
 
             //Console.WriteLine($"RSX NV40TCL_VB_INDEX_BATCH_DRAW count = {indicesTotalCount}");

@@ -1,4 +1,3 @@
-using OpenTK.Graphics.OpenGL4;
 using PS3Sharp.Common;
 using PS3Sharp.GuestMemory;
 using System.Numerics;
@@ -6,33 +5,39 @@ using System.Runtime.CompilerServices;
 
 namespace PS3Sharp.Cell.Rsx
 {
-    internal sealed class RsxElementBuffer
+    internal sealed class RsxIndexArray
     {
+        internal enum IndexArrayType
+        {
+            IndexArrayI32 = 0,
+            IndexArrayI16 = 1
+        }
+
         private readonly MemoryManager _memoryManager;
         internal uint BufferAddress { get; set; }                 // Index list address
-        internal DrawElementsType ElementBufferType { get; set; } // Index list element type
+        internal IndexArrayType Type { get; set; }                // Index list element type
         internal int TotalElements { get; private set; }
         internal ScratchBuffer ScratchBuffer = new();
 
-        internal RsxElementBuffer(MemoryManager memoryManager)
+        internal RsxIndexArray(MemoryManager memoryManager)
         {
             _memoryManager = memoryManager;
         }
 
         // I don't like passing the Queue here
-        internal uint SetupElementBuffer(Queue<BigEndian<uint>> param)
+        internal uint SetupIndexArray(Queue<BigEndian<uint>> param)
         {
             uint max = 0;
 
-            switch (ElementBufferType)
+            switch (Type)
             {
-                case DrawElementsType.UnsignedShort:
+                case IndexArrayType.IndexArrayI16:
                     DecodeAndFill<ushort>(param);
                     max = GetMax<ushort>();
                     break;
 
                 default: // TODO
-                    throw new Exception($"[TODO] Unimplemented ElementBufferType: {ElementBufferType}");
+                    throw new Exception($"[TODO] Unimplemented IndexArrayType: {Type}");
             }
 
             return max;

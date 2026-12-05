@@ -260,9 +260,15 @@ namespace PS3Sharp.Renderers.GLBackend
             GL.BufferData(BufferTarget.ElementArrayBuffer, indicesAsSpan.Length * Unsafe.SizeOf<T>(), ref indicesAsSpan[0], BufferUsageHint.StreamDraw);
         }
 
-        internal void DrawElements(BeginMode mode, int count, DrawElementsType drawElementsType)
+        internal void DrawElements(BeginMode mode, int count, RsxIndexArray.IndexArrayType indexArrayType)
         {
-            GL.DrawElements(mode, count, drawElementsType, 0);
+            DrawElementsType type = indexArrayType switch {
+                RsxIndexArray.IndexArrayType.IndexArrayI32 => DrawElementsType.UnsignedInt, 
+                RsxIndexArray.IndexArrayType.IndexArrayI16 => DrawElementsType.UnsignedShort,
+                _ => throw new InvalidOperationException($"Unexpected index array type: {indexArrayType}"),
+            };
+
+            GL.DrawElements(mode, count, type, 0);
         }
 
         internal void DrawArrays(PrimitiveType mode, int first, int count)

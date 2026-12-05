@@ -164,7 +164,7 @@ namespace PS3Sharp.Cell.Rsx
                 uint startIndex = info & 0xFFFFFF;
                 uint indicesCount = (info >> 24) + 1;
 
-                T batchMax = FillIndexList<T>(indexList, CurrentState.ElementBuffer.BufferAddress, startIndex, indicesCount);
+                T batchMax = FillIndexList<T>(indexList, CurrentState.IndexArray.BufferAddress, startIndex, indicesCount);
 
                 if (batchMax > maxIndex)
                 {
@@ -260,7 +260,7 @@ namespace PS3Sharp.Cell.Rsx
                     //For quads we need to use an index array since GL_QUADS is deprecated/removed
                     uint[] quad_indices = BuildQuadIndices(vertexCount / 4);
                     GLRenderer.SetIndexList<uint>(quad_indices);
-                    GLRenderer.DrawElements(BeginMode.Triangles, quad_indices.Length, DrawElementsType.UnsignedInt);
+                    GLRenderer.DrawElements(BeginMode.Triangles, quad_indices.Length, RsxIndexArray.IndexArrayType.IndexArrayI32);
                 }
             }
             else
