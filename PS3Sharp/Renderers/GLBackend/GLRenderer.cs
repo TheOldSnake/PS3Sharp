@@ -411,18 +411,8 @@ namespace PS3Sharp.Renderers.GLBackend
                 UploadTextureData<byte>(pixelInternalFormat, width, height, pitchInPixels, pixelFormat, pixelType, data, needsSwapBytes);
             }
 
-            // Set wrap mode and min/mag filters and swizzle
-            TextureWrapMode wrapS = GetWrapS(texture);
-            TextureWrapMode wrapT = GetWrapT(texture);
-            TextureMinFilter minFilter = GetMinFilter(texture);
-            TextureMagFilter magFilter = GetMagFilter(texture);
-            RsxTexture.Swizzle rsxSwizzle = texture.GetSwizzle();
-
-            GL.TexParameter(TextureTarget.Texture2D, TextureParameterName.TextureWrapS, (int)wrapS);
-            GL.TexParameter(TextureTarget.Texture2D, TextureParameterName.TextureWrapT, (int)wrapT);
-            GL.TexParameter(TextureTarget.Texture2D, TextureParameterName.TextureMinFilter, (int)minFilter);
-            GL.TexParameter(TextureTarget.Texture2D, TextureParameterName.TextureMagFilter, (int)magFilter);
-            SetTextureSwizzle(handle, rsxSwizzle);
+            // Set wrap, filters, and swizzle parameters
+            SetTextureParameters(texture);
 
             // Generate all MipMap levels
             GL.GenerateMipmap(GenerateMipmapTarget.Texture2D);
@@ -447,18 +437,6 @@ namespace PS3Sharp.Renderers.GLBackend
 
             GL.BlitFramebuffer(0, 0, width, height, 0, 0, width, height, ClearBufferMask.ColorBufferBit, BlitFramebufferFilter.Nearest);
             _gameWindow.SwapBuffers();
-        }
-
-        private void SetTextureSwizzle(int textureHandle, RsxTexture.Swizzle rsxSwizzle)
-        {
-            if (!_cache.TryGetTextureSwizzle(textureHandle, out RsxTexture.Swizzle oldSwizzle) || oldSwizzle != rsxSwizzle)
-            {
-                GL.TexParameter(TextureTarget.Texture2D, TextureParameterName.TextureSwizzleR, GLSwizzleTable[(int)rsxSwizzle.R]);
-                GL.TexParameter(TextureTarget.Texture2D, TextureParameterName.TextureSwizzleG, GLSwizzleTable[(int)rsxSwizzle.G]);
-                GL.TexParameter(TextureTarget.Texture2D, TextureParameterName.TextureSwizzleB, GLSwizzleTable[(int)rsxSwizzle.B]);
-                GL.TexParameter(TextureTarget.Texture2D, TextureParameterName.TextureSwizzleA, GLSwizzleTable[(int)rsxSwizzle.A]);
-                _cache.AddTextureSwizzle(textureHandle, rsxSwizzle);
-            }
         }
 
         private void ResetTextureSwizzle()
@@ -549,6 +527,28 @@ namespace PS3Sharp.Renderers.GLBackend
 
             // Assign the flip flag
             GL.Uniform1(flipBoolLocation, flip);
+        }
+
+        private static void SetTextureParameters(RsxTexture texture)
+        {
+            // Set wrap mode and min/mag filter
+            TextureWrapMode wrapS = GetWrapS(texture);
+            TextureWrapMode wrapT = GetWrapT(texture);
+            TextureMinFilter minFilter = GetMinFilter(texture);
+            TextureMagFilter magFilter = GetMagFilter(texture);
+
+            GL.TexParameter(TextureTarget.Texture2D, TextureParameterName.TextureWrapS, (int)wrapS);
+            GL.TexParameter(TextureTarget.Texture2D, TextureParameterName.TextureWrapT, (int)wrapT);
+            GL.TexParameter(TextureTarget.Texture2D, TextureParameterName.TextureMinFilter, (int)minFilter);
+            GL.TexParameter(TextureTarget.Texture2D, TextureParameterName.TextureMagFilter, (int)magFilter);
+
+            // Set swizzle parameters
+            RsxTexture.Swizzle rsxSwizzle = texture.GetSwizzle();
+
+            GL.TexParameter(TextureTarget.Texture2D, TextureParameterName.TextureSwizzleR, GLSwizzleTable[(int)rsxSwizzle.R]);
+            GL.TexParameter(TextureTarget.Texture2D, TextureParameterName.TextureSwizzleG, GLSwizzleTable[(int)rsxSwizzle.G]);
+            GL.TexParameter(TextureTarget.Texture2D, TextureParameterName.TextureSwizzleB, GLSwizzleTable[(int)rsxSwizzle.B]);
+            GL.TexParameter(TextureTarget.Texture2D, TextureParameterName.TextureSwizzleA, GLSwizzleTable[(int)rsxSwizzle.A]);
         }
 
         private static Surface CreateSurface()

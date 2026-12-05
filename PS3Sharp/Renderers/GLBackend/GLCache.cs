@@ -19,9 +19,6 @@ namespace PS3Sharp.Renderers.GLBackend
         // Texture cache
         private readonly Dictionary<RsxTexture.TextureCacheKey, int> _textureCache = [];
 
-        // Texture swizzle cache (lookup by GL texture handle)
-        private readonly Dictionary<int, RsxTexture.Swizzle> _textureSwizzleCache = [];
-
         // Vertex buffer cache
         private readonly Dictionary<RsxVertexBuffer.VertexCacheKey, int> _vertexCache = [];
 
@@ -38,8 +35,6 @@ namespace PS3Sharp.Renderers.GLBackend
 
         internal bool TryGetVertexBuffer(RsxVertexBuffer.VertexCacheKey key, out int handle) => _vertexCache.TryGetValue(key, out handle);
 
-        internal bool TryGetTextureSwizzle(int handle, out RsxTexture.Swizzle swizzle) => _textureSwizzleCache.TryGetValue(handle, out swizzle);
-
         internal void AddProgram((ulong vertexChecksum, ulong fragmentChecksum) checksums, int handle) => _compiledPrograms[checksums] = handle;
 
         internal void AddVertexProgram(ulong vertexChecksum, int handle) => _compiledVertexShaders[vertexChecksum] = handle;
@@ -52,8 +47,6 @@ namespace PS3Sharp.Renderers.GLBackend
 
         internal void AddVertexBuffer(RsxVertexBuffer.VertexCacheKey key, int handle) => _vertexCache[key] = handle;
 
-        internal void AddTextureSwizzle(int handle, RsxTexture.Swizzle swizzle) => _textureSwizzleCache[handle] = swizzle;
-
         internal void ClearCacheEntries()
         {
             _compiledPrograms.Clear();
@@ -62,7 +55,6 @@ namespace PS3Sharp.Renderers.GLBackend
             _surfaces.Clear();
             _textureCache.Clear();
             _vertexCache.Clear();
-            _textureSwizzleCache.Clear();
         }
 
         public void Dispose()
