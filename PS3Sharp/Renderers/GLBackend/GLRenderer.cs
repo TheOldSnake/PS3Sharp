@@ -386,7 +386,6 @@ namespace PS3Sharp.Renderers.GLBackend
             int handle = GL.GenTexture(); 
             BindTexture(location, handle, flip: 0);
 
-            // TODO: All of these converters should be on the renderer side
             int width = (int)texture.Width;
             int height = (int)texture.Height;
             PixelInternalFormat pixelInternalFormat = GetPixelInternalFormat(texture);
