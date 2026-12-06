@@ -1,7 +1,6 @@
 using PS3Sharp.Common;
 using PS3Sharp.GuestMemory;
 using System.IO.Hashing;
-using System.Net;
 using System.Runtime.CompilerServices;
 using System.Runtime.InteropServices;
 
@@ -9,14 +8,8 @@ namespace PS3Sharp.Cell.Rsx
 {
     internal sealed class RsxVertexBuffer
     {
-        internal readonly record struct VertexCacheKey
-        {
-            internal readonly uint Address { get; init; }
-            internal readonly VertexFormatType Type { get; init; }
-            internal readonly uint NumberOfElements { get; init; }
-            internal readonly uint Stride { get; init; }
-            internal readonly ulong Hash { get; init; }
-        }
+        // Dictionary key
+        internal readonly record struct VertexCacheKey(uint Address, VertexFormatType Type, uint NumberOfElements, uint Stride, ulong Hash);
 
         internal enum VertexFormatType : int
         {

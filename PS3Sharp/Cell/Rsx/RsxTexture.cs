@@ -7,7 +7,10 @@ namespace PS3Sharp.Cell.Rsx
 {
     internal sealed class RsxTexture(RealitySynthesizer rsx)
     {
-        internal readonly record struct Swizzle
+        // Dictionary key
+        internal readonly record struct TextureCacheKey(uint Address, uint Width, uint Height, ulong Hash);
+
+        internal readonly struct Swizzle
         {
             internal readonly SwizzleChannel A { get; init; }
             internal readonly SwizzleChannel R { get; init; }
@@ -21,14 +24,6 @@ namespace PS3Sharp.Cell.Rsx
             R = 1,
             G = 2,
             B = 3,
-        }
-
-        internal readonly record struct TextureCacheKey
-        {
-            internal readonly uint Address { get; init; }
-            internal readonly uint Width { get; init; }
-            internal readonly uint Height { get; init; }
-            internal readonly ulong Hash { get; init; }
         }
 
         private static readonly string[] _swizzleStringTable = ["a", "r", "g", "b"];
