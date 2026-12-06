@@ -3,6 +3,7 @@ using PS3Sharp.Cell.Ppu.Interpreter;
 using PS3Sharp.Common;
 using System.Numerics;
 using System.Runtime.CompilerServices;
+using static PS3Sharp.Cell.Rsx.RsxState;
 using static PS3Sharp.Cell.Rsx.RsxIndexArray;
 using static PS3Sharp.Cell.Rsx.RsxVertexBuffer;
 
@@ -1163,10 +1164,9 @@ namespace PS3Sharp.Cell.Rsx
         private void BlendFunctionSRC(Queue<BigEndian<uint>> param)
         {
             uint value = param.Dequeue();
-            (BlendingFactorSrc srcFactor, BlendingFactorSrc srcAlphaFactor) = GetSrcBlendFactors(value);
 
-            CurrentState.CurrentBlendSrcFactor = srcFactor;
-            CurrentState.CurrentBlendSrcAlphaFactor = srcAlphaFactor;
+            CurrentState.CurrentBlendSrcFactor = (RsxBlendFactor)(value & 0xFFFF);
+            CurrentState.CurrentBlendSrcAlphaFactor = (RsxBlendFactor)(value >> 16);
 
             GLRenderer.SetBlendFactors(
                 CurrentState.CurrentBlendSrcFactor,
@@ -1179,10 +1179,9 @@ namespace PS3Sharp.Cell.Rsx
         private void BlendFunctionDST(Queue<BigEndian<uint>> param)
         {
             uint value = param.Dequeue();
-            (BlendingFactorDest destFactor, BlendingFactorDest destAlphaFactor) = GetDestBlendFactors(value);
 
-            CurrentState.CurrentBlendDestFactor = destFactor;
-            CurrentState.CurrentBlendDestAlphaFactor = destAlphaFactor;
+            CurrentState.CurrentBlendDestFactor = (RsxBlendFactor)(value & 0xFFFF);
+            CurrentState.CurrentBlendDestAlphaFactor = (RsxBlendFactor)(value >> 16);
 
             GLRenderer.SetBlendFactors(
                 CurrentState.CurrentBlendSrcFactor,
@@ -1207,7 +1206,8 @@ namespace PS3Sharp.Cell.Rsx
         private void BlendEquation(Queue<BigEndian<uint>> param)
         {
             uint value = param.Dequeue();
-            (BlendEquationMode rgb, BlendEquationMode alpha) = GetBlendEquation(value);
+            RsxBlendEquation rgb = (RsxBlendEquation)(value & 0xFFFF);
+            RsxBlendEquation alpha = (RsxBlendEquation)(value >> 16);
 
             GLRenderer.SetBlendEquation(rgb, alpha);
         }
@@ -1388,48 +1388,14 @@ namespace PS3Sharp.Cell.Rsx
 
             uint mode = param.Dequeue();
             CurrentState.Begin = mode != 0;
+            CurrentState.BeginMode = (RsxPrimitive)mode;
 
-            if (CurrentState.Begin)
+            if (!CurrentState.Begin)
             {
-                if (mode >= 1 && mode <= RsxInternalState.BeginModeLookup.Length)
-                {
-                    CurrentState.BeginMode = RsxInternalState.BeginModeLookup[(int)(mode - 1)];
-                }
-
-            }
-            else
-            {
-
-                // Mode 0 == End
-                // Dispatch the last bound mode..?
-
-                //SetupRendererImmediateMode();
-
-                //// Manually setup vertex buffers from immediate data
-                //int vertexCount = 0;
-                //for (int location = 0; location < CurrentState.VertexAttributes.Length; location++) {
-                //    var vertexAttribute = CurrentState.VertexAttributes[location];
-                //    if (vertexAttribute.HasImmediateData) {
-                //        vertexCount = Math.Max(vertexCount, vertexAttribute.ImmediateData.Count);
-
-                //        GLRenderer.EnableAttrib(location);
-                //        GLRenderer.SetVertexAttrib(location, (int)vertexAttribute.NumberOfElements, VertexAttribPointerType.Float, false); // this needs to handle other types
-                //        GLRenderer.BindBuffer(location, vertexAttribute.ImmediateDataSpan);
-
-                //    } else {
-                //        GLRenderer.DisableAttrib(location);
-                //    }
-                //}
-
-                //DrawArrays((uint)vertexCount, 0);
-
                 for (int location = 0; location < CurrentState.VertexBuffers.Length; location++)
                 {
-                    RsxVertexBuffer vertexAttribute = CurrentState.VertexBuffers[location];
-                    if (vertexAttribute.HasImmediateData)
-                    {
-                        vertexAttribute.ImmediateData.Clear();
-                    }
+                    RsxVertexBuffer vertexBuffer = CurrentState.VertexBuffers[location];
+                    vertexBuffer.ImmediateData.Clear();
                 }
             }
 
@@ -1474,7 +1440,6 @@ namespace PS3Sharp.Cell.Rsx
             // Draw Array
 
             int count = param.Count;
-            PrimitiveType type = RsxInternalState.PrimitiveTypeLookup[(int)CurrentState.BeginMode];
 
             //Console.WriteLine($"[RSX] Draw arrays command count = {count}");
 

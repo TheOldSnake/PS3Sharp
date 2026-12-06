@@ -78,7 +78,7 @@ namespace PS3Sharp.Cell.Rsx
         private bool ShouldExit => _threadManager.GlobalCancellationSource.IsCancellationRequested || LocalCancellationToken.IsCancellationRequested;
 
         internal CancellationTokenSource LocalCancellationToken { get; } = new();
-        internal RsxInternalState CurrentState { get; }
+        internal RsxState CurrentState { get; }
         internal bool MemoryAllocated { get; private set; }
         internal GuestPtr<CellGcmConfig> ConfigPtr { get; private set; }
         internal GuestPtr<CellGcmCtxData> CtxPtr { get; private set; }
@@ -98,7 +98,7 @@ namespace PS3Sharp.Cell.Rsx
             _window = window;
             _cellGcmSys = cellGcmSys;
 
-            CurrentState = new RsxInternalState(_memoryManager);
+            CurrentState = new RsxState(_memoryManager);
             _vertexShaderGenerator = new();
             _fragmentShaderGenerator = new(_memoryManager, this);
 

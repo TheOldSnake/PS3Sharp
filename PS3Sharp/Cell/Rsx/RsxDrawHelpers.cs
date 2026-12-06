@@ -1,7 +1,7 @@
-using OpenTK.Graphics.OpenGL4;
 using PS3Sharp.Common;
 using System.Numerics;
 using System.Runtime.CompilerServices;
+using static PS3Sharp.Cell.Rsx.RsxState;
 using static PS3Sharp.Renderers.IEmulatorRenderer;
 
 namespace PS3Sharp.Cell.Rsx
@@ -245,27 +245,31 @@ namespace PS3Sharp.Cell.Rsx
 
         internal void DrawArrays(uint vertexCount, uint first)
         {
-            if (CurrentState.BeginMode != BeginMode.QuadStrip && CurrentState.BeginMode != BeginMode.Polygon)
+            RsxPrimitive mode = CurrentState.BeginMode;
+            switch (mode)
             {
-                PrimitiveType type = RsxInternalState.PrimitiveTypeLookup[(int)CurrentState.BeginMode];
+                case RsxPrimitive.Points:
+                case RsxPrimitive.Lines:
+                case RsxPrimitive.LineLoop:
+                case RsxPrimitive.LineStrip:
+                case RsxPrimitive.Triangles:
+                case RsxPrimitive.TriangleStrip:
+                case RsxPrimitive.TriangleFan:
+                    GLRenderer.DrawArrays(mode, (int)first, (int)vertexCount);
+                    break;
 
-                //Console.WriteLine($"Draw arrays type = {type} vertexCount = {vertexCount}");
-
-                if (type != PrimitiveType.Quads)
-                {
-                    GLRenderer.DrawArrays(type, (int)first, (int)vertexCount);
-                }
-                else
-                {
-                    //For quads we need to use an index array since GL_QUADS is deprecated/removed
+                // For quads we need to use an index array since GL_QUADS is deprecated/removed
+                case RsxPrimitive.Quads:
                     uint[] quad_indices = BuildQuadIndices(vertexCount / 4);
                     GLRenderer.SetIndexList<uint>(quad_indices);
-                    GLRenderer.DrawElements(BeginMode.Triangles, quad_indices.Length, RsxIndexArray.IndexArrayType.IndexArrayI32);
-                }
-            }
-            else
-            {
-                throw new Exception($"RSX: Unhandled Draw Arrays begin mode: {CurrentState.BeginMode}");
+                    GLRenderer.DrawElements(RsxPrimitive.Triangles, quad_indices.Length, RsxIndexArray.IndexArrayType.IndexArrayI32);
+                    break;
+
+                // TODO
+                case RsxPrimitive.QuadStrip:
+                case RsxPrimitive.Polygon:
+                default:
+                    throw new Exception($"RSX: Unhandled Draw Arrays begin mode: {mode}");
             }
         }
 
@@ -324,64 +328,63 @@ namespace PS3Sharp.Cell.Rsx
             return indices;
         }
 
-        internal (BlendingFactorSrc, BlendingFactorSrc) GetSrcBlendFactors(uint value)
-        {
-            uint src = value & 0xFFFF;
-            uint alpha = (value >> 16) & 0xFFFF;
+        //internal (BlendingFactorSrc, BlendingFactorSrc) GetSrcBlendFactors(uint value)
+        //{
+        //    uint src = value & 0xFFFF;
+        //    uint alpha = (value >> 16) & 0xFFFF;
 
-            if (!RsxInternalState.BlendSrcFactors.TryGetValue(src, out BlendingFactorSrc srcFactor))
-            {
-                throw new NotSupportedException($"Unknown src blend factor: 0x{value:X8}");
-            }
+        //    if (!RsxState.BlendSrcFactors.TryGetValue(src, out BlendingFactorSrc srcFactor))
+        //    {
+        //        throw new NotSupportedException($"Unknown src blend factor: 0x{value:X8}");
+        //    }
 
-            if (!RsxInternalState.BlendSrcFactors.TryGetValue(alpha, out BlendingFactorSrc alphaFactor))
-            {
-                throw new NotSupportedException($"Unknown alpha blend factor: 0x{value:X8}");
-            }
+        //    if (!RsxState.BlendSrcFactors.TryGetValue(alpha, out BlendingFactorSrc alphaFactor))
+        //    {
+        //        throw new NotSupportedException($"Unknown alpha blend factor: 0x{value:X8}");
+        //    }
 
-            return (srcFactor, alphaFactor);
-        }
+        //    return (srcFactor, alphaFactor);
+        //}
 
-        internal (BlendingFactorDest, BlendingFactorDest) GetDestBlendFactors(uint value)
-        {
-            uint src = value & 0xFFFF;
-            uint alpha = (value >> 16) & 0xFFFF;
+        //internal (BlendingFactorDest, BlendingFactorDest) GetDestBlendFactors(uint value)
+        //{
+        //    uint src = value & 0xFFFF;
+        //    uint alpha = (value >> 16) & 0xFFFF;
 
-            if (!RsxInternalState.BlendDestFactors.TryGetValue(src, out BlendingFactorDest srcFactor))
-            {
-                throw new NotSupportedException($"Unknown src blend factor: 0x{value:X8}");
-            }
+        //    if (!RsxState.BlendDestFactors.TryGetValue(src, out BlendingFactorDest srcFactor))
+        //    {
+        //        throw new NotSupportedException($"Unknown src blend factor: 0x{value:X8}");
+        //    }
 
-            if (!RsxInternalState.BlendDestFactors.TryGetValue(alpha, out BlendingFactorDest alphaFactor))
-            {
-                throw new NotSupportedException($"Unknown alpha blend factor: 0x{value:X8}");
-            }
+        //    if (!RsxState.BlendDestFactors.TryGetValue(alpha, out BlendingFactorDest alphaFactor))
+        //    {
+        //        throw new NotSupportedException($"Unknown alpha blend factor: 0x{value:X8}");
+        //    }
 
-            return (srcFactor, alphaFactor);
-        }
+        //    return (srcFactor, alphaFactor);
+        //}
 
-        internal (BlendEquationMode, BlendEquationMode) GetBlendEquation(uint value)
-        {
-            uint rgb = value & 0xFFFF;
-            uint alpha = (value >> 16) & 0xFFFF;
+        //internal (BlendEquationMode, BlendEquationMode) GetBlendEquation(uint value)
+        //{
+        //    uint rgb = value & 0xFFFF;
+        //    uint alpha = (value >> 16) & 0xFFFF;
 
-            if (!RsxInternalState.BlendEquationModes.TryGetValue(rgb, out BlendEquationMode rgbMode))
-            {
-                throw new NotSupportedException($"Unknown rgb blend equation: 0x{value:X8}");
-            }
+        //    if (!RsxState.BlendEquationModes.TryGetValue(rgb, out BlendEquationMode rgbMode))
+        //    {
+        //        throw new NotSupportedException($"Unknown rgb blend equation: 0x{value:X8}");
+        //    }
 
-            if (!RsxInternalState.BlendEquationModes.TryGetValue(alpha, out BlendEquationMode alphaMode))
-            {
-                throw new NotSupportedException($"Unknown alpha blend equation: 0x{value:X8}");
-            }
+        //    if (!RsxState.BlendEquationModes.TryGetValue(alpha, out BlendEquationMode alphaMode))
+        //    {
+        //        throw new NotSupportedException($"Unknown alpha blend equation: 0x{value:X8}");
+        //    }
 
-            return (rgbMode, alphaMode);
-        }
+        //    return (rgbMode, alphaMode);
+        //}
 
 
         internal void UploadTextures()
         {
-
             // Fetch the data and compute hashes in parallel 
 
             Parallel.For(0, CurrentState.Textures.Length, location =>

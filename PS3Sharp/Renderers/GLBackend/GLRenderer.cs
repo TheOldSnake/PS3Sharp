@@ -212,14 +212,23 @@ namespace PS3Sharp.Renderers.GLBackend
             GL.Disable(EnableCap.Blend);
         }
 
-        internal void SetBlendFactors(BlendingFactorSrc srcFactor, BlendingFactorDest dstFactor, BlendingFactorSrc srcAlpha, BlendingFactorDest dstAlpha)
+        internal void SetBlendFactors(RsxState.RsxBlendFactor srcFactor, RsxState.RsxBlendFactor dstFactor, RsxState.RsxBlendFactor srcAlphaFactor, RsxState.RsxBlendFactor dstAlphaFactor)
         {
-            GL.BlendFuncSeparate(srcFactor, dstFactor, srcAlpha, dstAlpha);
+            BlendingFactorSrc src = GetSrcBlendFactors(srcFactor);
+            BlendingFactorSrc srcAlpha = GetSrcBlendFactors(srcAlphaFactor);
+
+            BlendingFactorDest dst = GetDstBlendFactors(dstFactor);
+            BlendingFactorDest dstAlpha = GetDstBlendFactors(dstAlphaFactor);
+
+            GL.BlendFuncSeparate(src, dst, srcAlpha, dstAlpha);
         }
 
-        internal void SetBlendEquation(BlendEquationMode rgb, BlendEquationMode alpha)
+        internal void SetBlendEquation(RsxState.RsxBlendEquation rgb, RsxState.RsxBlendEquation alpha)
         {
-            GL.BlendEquationSeparate(rgb, alpha);
+            BlendEquationMode rgbMode = GetBlendEquationMode(rgb);
+            BlendEquationMode alphaMode = GetBlendEquationMode(rgb);
+
+            GL.BlendEquationSeparate(rgbMode, alphaMode);
         }
 
         internal void EnabelDepthTest()
@@ -260,20 +269,17 @@ namespace PS3Sharp.Renderers.GLBackend
             GL.BufferData(BufferTarget.ElementArrayBuffer, indicesAsSpan.Length * Unsafe.SizeOf<T>(), ref indicesAsSpan[0], BufferUsageHint.StreamDraw);
         }
 
-        internal void DrawElements(BeginMode mode, int count, RsxIndexArray.IndexArrayType indexArrayType)
+        internal void DrawElements(RsxState.RsxPrimitive mode, int count, RsxIndexArray.IndexArrayType indexArrayType)
         {
-            DrawElementsType type = indexArrayType switch {
-                RsxIndexArray.IndexArrayType.IndexArrayI32 => DrawElementsType.UnsignedInt, 
-                RsxIndexArray.IndexArrayType.IndexArrayI16 => DrawElementsType.UnsignedShort,
-                _ => throw new InvalidOperationException($"Unexpected index array type: {indexArrayType}"),
-            };
-
-            GL.DrawElements(mode, count, type, 0);
+            DrawElementsType type = GetDrawElementsType(indexArrayType);
+            PrimitiveType primitive = GetPrimitiveType(mode);
+            GL.DrawElements(primitive, count, type, 0);
         }
 
-        internal void DrawArrays(PrimitiveType mode, int first, int count)
+        internal void DrawArrays(RsxState.RsxPrimitive mode, int first, int count)
         {
-            GL.DrawArrays(mode, first, count);
+            PrimitiveType primitive = GetPrimitiveType(mode);
+            GL.DrawArrays(primitive, first, count);
         }
 
         public void CreateVertexProgram(ulong vertexChecksum, string source)
