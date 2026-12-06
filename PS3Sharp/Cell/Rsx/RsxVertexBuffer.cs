@@ -1,6 +1,7 @@
 using PS3Sharp.Common;
 using PS3Sharp.GuestMemory;
 using System.IO.Hashing;
+using System.Net;
 using System.Runtime.CompilerServices;
 using System.Runtime.InteropServices;
 
@@ -8,13 +9,13 @@ namespace PS3Sharp.Cell.Rsx
 {
     internal sealed class RsxVertexBuffer
     {
-        internal struct VertexCacheKey
+        internal readonly record struct VertexCacheKey
         {
-            internal uint Address;
-            internal uint Type;
-            internal uint NumberOfElements;
-            internal uint Stride;
-            internal ulong Hash;
+            internal readonly uint Address { get; init; }
+            internal readonly VertexFormatType Type { get; init; }
+            internal readonly uint NumberOfElements { get; init; }
+            internal readonly uint Stride { get; init; }
+            internal readonly ulong Hash { get; init; }
         }
 
         internal enum VertexFormatType : int
@@ -47,7 +48,7 @@ namespace PS3Sharp.Cell.Rsx
 
         // Scratch buffer to hold data
         internal ScratchBuffer ScratchBuffer { get; } = new ScratchBuffer();
-        internal VertexCacheKey CacheKey = new();
+        internal VertexCacheKey CacheKey { get; private set; }
 
         internal RsxVertexBuffer(MemoryManager memoryManager)
         {
@@ -101,11 +102,14 @@ namespace PS3Sharp.Cell.Rsx
         internal void UpdateHashKey()
         {
             Span<byte> data = GetLastScratchData();
-            CacheKey.Address = BufferAddress;
-            CacheKey.Type = (uint)AttribType;
-            CacheKey.NumberOfElements = NumberOfElements;
-            CacheKey.Stride = Stride;
-            CacheKey.Hash = XxHash3.HashToUInt64(data);
+            CacheKey = new()
+            {
+                Address = BufferAddress,
+                Type = AttribType,
+                NumberOfElements = NumberOfElements,
+                Stride = Stride,
+                Hash = XxHash3.HashToUInt64(data)
+            };
         }
 
         private void FetchVertexBufferData<T>(uint vertexCount, uint startOffset) where T : unmanaged
