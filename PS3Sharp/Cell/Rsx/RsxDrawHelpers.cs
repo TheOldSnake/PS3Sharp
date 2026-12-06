@@ -328,61 +328,6 @@ namespace PS3Sharp.Cell.Rsx
             return indices;
         }
 
-        //internal (BlendingFactorSrc, BlendingFactorSrc) GetSrcBlendFactors(uint value)
-        //{
-        //    uint src = value & 0xFFFF;
-        //    uint alpha = (value >> 16) & 0xFFFF;
-
-        //    if (!RsxState.BlendSrcFactors.TryGetValue(src, out BlendingFactorSrc srcFactor))
-        //    {
-        //        throw new NotSupportedException($"Unknown src blend factor: 0x{value:X8}");
-        //    }
-
-        //    if (!RsxState.BlendSrcFactors.TryGetValue(alpha, out BlendingFactorSrc alphaFactor))
-        //    {
-        //        throw new NotSupportedException($"Unknown alpha blend factor: 0x{value:X8}");
-        //    }
-
-        //    return (srcFactor, alphaFactor);
-        //}
-
-        //internal (BlendingFactorDest, BlendingFactorDest) GetDestBlendFactors(uint value)
-        //{
-        //    uint src = value & 0xFFFF;
-        //    uint alpha = (value >> 16) & 0xFFFF;
-
-        //    if (!RsxState.BlendDestFactors.TryGetValue(src, out BlendingFactorDest srcFactor))
-        //    {
-        //        throw new NotSupportedException($"Unknown src blend factor: 0x{value:X8}");
-        //    }
-
-        //    if (!RsxState.BlendDestFactors.TryGetValue(alpha, out BlendingFactorDest alphaFactor))
-        //    {
-        //        throw new NotSupportedException($"Unknown alpha blend factor: 0x{value:X8}");
-        //    }
-
-        //    return (srcFactor, alphaFactor);
-        //}
-
-        //internal (BlendEquationMode, BlendEquationMode) GetBlendEquation(uint value)
-        //{
-        //    uint rgb = value & 0xFFFF;
-        //    uint alpha = (value >> 16) & 0xFFFF;
-
-        //    if (!RsxState.BlendEquationModes.TryGetValue(rgb, out BlendEquationMode rgbMode))
-        //    {
-        //        throw new NotSupportedException($"Unknown rgb blend equation: 0x{value:X8}");
-        //    }
-
-        //    if (!RsxState.BlendEquationModes.TryGetValue(alpha, out BlendEquationMode alphaMode))
-        //    {
-        //        throw new NotSupportedException($"Unknown alpha blend equation: 0x{value:X8}");
-        //    }
-
-        //    return (rgbMode, alphaMode);
-        //}
-
-
         internal void UploadTextures()
         {
             // Fetch the data and compute hashes in parallel 
