@@ -1,6 +1,5 @@
 using PS3Sharp.Cell.Ppu;
 using PS3Sharp.GuestMemory;
-using System.Linq.Expressions;
 using static PS3Sharp.Cell.ErrorCode;
 
 namespace PS3Sharp.OS.LV2
@@ -48,12 +47,12 @@ namespace PS3Sharp.OS.LV2
             }
         }
 
-        internal ulong Wait(PpuThread ppu, SysEventFlagMode mode, ulong pattern, ulong us_timeout, out ulong resultValue)
+        internal ulong Wait(PpuThread ppu, SysEventFlagMode mode, ulong pattern, ulong usTimeout, out ulong result)
         {
             lock (_lock)
             {
-                bool isUsingTimeOut = us_timeout > 0;
-                DateTime deadline = DateTime.UtcNow + TimeSpan.FromMicroseconds(us_timeout);
+                bool isUsingTimeOut = usTimeout > 0;
+                DateTime deadline = DateTime.UtcNow + TimeSpan.FromMicroseconds(usTimeout);
 
                 while (!IsSatisfied(mode, pattern))
                 {
@@ -61,19 +60,19 @@ namespace PS3Sharp.OS.LV2
 
                     if (isUsingTimeOut)
                     {
-                        TimeSpan remaining_time = deadline - DateTime.UtcNow;
+                        TimeSpan remainingTime = deadline - DateTime.UtcNow;
 
-                        if (remaining_time <= TimeSpan.Zero)
+                        if (remainingTime <= TimeSpan.Zero)
                         {
                             // timeout
-                            resultValue = 0;
+                            result = 0;
                             return CellETimedout;
                         }
 
-                        if (!Monitor.Wait(_lock, remaining_time))
+                        if (!Monitor.Wait(_lock, remainingTime))
                         {
                             // timeout
-                            resultValue = 0;
+                            result = 0;
                             return CellETimedout;
                         }
                     }
@@ -83,13 +82,13 @@ namespace PS3Sharp.OS.LV2
 
                         if (!ok)
                         {
-                            resultValue = 0;
+                            result = 0;
                             return CellOk;
                         }
                     }
                 }
 
-                resultValue = _value;   // This is not the error code
+                result = _value;   // This is not the error code
                 Clear(mode, pattern);
                 Monitor.PulseAll(_lock);
 
