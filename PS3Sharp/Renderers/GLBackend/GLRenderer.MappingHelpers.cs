@@ -34,7 +34,8 @@ namespace PS3Sharp.Renderers.GLBackend
                 RsxPrimitive.Triangles     => PrimitiveType.Triangles,
                 RsxPrimitive.TriangleStrip => PrimitiveType.TriangleStrip,
                 RsxPrimitive.TriangleFan   => PrimitiveType.TriangleFan,
-                _ => throw new NotImplementedException($"TODO: {mode}"),
+                RsxPrimitive.Quads         => PrimitiveType.Quads,
+                _ => throw new NotImplementedException($"TODO Primitive: {mode}"),
             };
         }
 

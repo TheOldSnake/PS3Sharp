@@ -195,31 +195,7 @@ namespace PS3Sharp.Cell.Rsx
         internal void DrawArrays(uint vertexCount, uint first)
         {
             RsxPrimitive mode = CurrentState.BeginMode;
-            switch (mode)
-            {
-                case RsxPrimitive.Points:
-                case RsxPrimitive.Lines:
-                case RsxPrimitive.LineLoop:
-                case RsxPrimitive.LineStrip:
-                case RsxPrimitive.Triangles:
-                case RsxPrimitive.TriangleStrip:
-                case RsxPrimitive.TriangleFan:
-                    GLRenderer.DrawArrays(mode, (int)first, (int)vertexCount);
-                    break;
-
-                // For quads we need to use an index array since GL_QUADS is deprecated/removed
-                case RsxPrimitive.Quads:
-                    uint[] quad_indices = BuildQuadIndices(vertexCount / 4);
-                    GLRenderer.SetIndexList<uint>(quad_indices);
-                    GLRenderer.DrawElements(RsxPrimitive.Triangles, quad_indices.Length, RsxIndexArray.IndexArrayType.IndexArrayI32);
-                    break;
-
-                // TODO
-                case RsxPrimitive.QuadStrip:
-                case RsxPrimitive.Polygon:
-                default:
-                    throw new Exception($"RSX: Unhandled Draw Arrays begin mode: {mode}");
-            }
+            GLRenderer.DrawArrays(mode, (int)first, (int)vertexCount);
         }
 
         internal void SetVertexDataImmediate(int location, RsxVertexBuffer vertexBuffer, uint vertexCount)
@@ -254,27 +230,6 @@ namespace PS3Sharp.Cell.Rsx
             //GLRenderer.BindBuffer(handle);
             //GLRenderer.SetVertexAttrib(location, (int)vertexBuffer.NumberOfElements, vertexBuffer.AttribType, vertexBuffer.IsNormalized);
             //GLRenderer.UploadBuffer<float>(immFinal);
-        }
-
-        internal uint[] BuildQuadIndices(uint quadCount)
-        {
-            uint[] indices = new uint[quadCount * 6];
-
-            for (uint i = 0; i < quadCount; i++)
-            {
-                uint v = i * 4;     // first vertex of this quad
-                uint idx = i * 6;   // first index slot
-
-                indices[idx + 0] = v + 0;
-                indices[idx + 1] = v + 1;
-                indices[idx + 2] = v + 2;
-
-                indices[idx + 3] = v + 2;
-                indices[idx + 4] = v + 3;
-                indices[idx + 5] = v + 0;
-            }
-
-            return indices;
         }
 
         internal void UploadTextures()

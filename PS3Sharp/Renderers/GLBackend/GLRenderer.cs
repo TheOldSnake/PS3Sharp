@@ -4,6 +4,7 @@ using PS3Sharp.Cell.Rsx;
 using System.Numerics;
 using System.Runtime.CompilerServices;
 using System.Runtime.InteropServices;
+using static PS3Sharp.Cell.Rsx.RsxState;
 using static PS3Sharp.Renderers.IEmulatorRenderer;
 
 namespace PS3Sharp.Renderers.GLBackend
@@ -13,6 +14,7 @@ namespace PS3Sharp.Renderers.GLBackend
         private readonly GameWindow _gameWindow;
         private readonly GLState _state = new();
         private readonly GLCache _cache = new();
+        private uint[] _quadElements = new uint[1024];
 
         internal GLRenderer(GameWindow gameWindow)
         {
@@ -280,7 +282,19 @@ namespace PS3Sharp.Renderers.GLBackend
         internal void DrawArrays(RsxState.RsxPrimitive mode, int first, int count)
         {
             PrimitiveType primitive = GetPrimitiveType(mode);
-            GL.DrawArrays(primitive, first, count);
+
+            if (primitive != PrimitiveType.Quads)
+            {
+                GL.DrawArrays(primitive, first, count);
+            }
+            else
+            {
+                // Special handling for quads
+                ReadOnlySpan<uint> indices = BuildQuadIndices(count);
+                GL.BindBuffer(BufferTarget.ElementArrayBuffer, _state.ElementBufferObject);
+                GL.BufferData(BufferTarget.ElementArrayBuffer, indices.Length * Unsafe.SizeOf<int>(), ref MemoryMarshal.GetReference(indices), BufferUsageHint.StreamDraw);
+                GL.DrawElements(PrimitiveType.Triangles, indices.Length, DrawElementsType.UnsignedInt, 0);
+            }
         }
 
         public void CreateVertexProgram(ulong vertexChecksum, string source)
@@ -523,6 +537,36 @@ namespace PS3Sharp.Renderers.GLBackend
 
             // Assign the flip flag
             GL.Uniform1(flipBoolLocation, flip);
+        }
+
+        private ReadOnlySpan<uint> BuildQuadIndices(int quadCount)
+        {
+            // Size check
+            int required = quadCount * 6;
+
+            if (required > _quadElements.Length)
+            {
+                Array.Resize(ref _quadElements, required);
+            }
+
+            Span<uint> indices = _quadElements.AsSpan(0, required);
+
+            for (int i = 0; i < quadCount; i++)
+            {
+                int v = i * 4;     // First vertex of this quad
+                int idx = i * 6;   // First index slot
+
+                // Create 2 triangles
+                indices[idx + 0] = (uint)(v + 0);
+                indices[idx + 1] = (uint)(v + 1);
+                indices[idx + 2] = (uint)(v + 2);
+
+                indices[idx + 3] = (uint)(v + 2);
+                indices[idx + 4] = (uint)(v + 3);
+                indices[idx + 5] = (uint)(v + 0);
+            }
+
+            return indices;
         }
 
         private static void SetTextureParameters(RsxTexture texture)
