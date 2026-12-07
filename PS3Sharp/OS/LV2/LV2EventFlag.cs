@@ -1,6 +1,6 @@
 using PS3Sharp.Cell.Ppu;
 using PS3Sharp.GuestMemory;
-
+using System.Linq.Expressions;
 using static PS3Sharp.Cell.ErrorCode;
 
 namespace PS3Sharp.OS.LV2
@@ -9,10 +9,10 @@ namespace PS3Sharp.OS.LV2
     {
         internal enum SysEventFlagMode : uint
         {
-            SYS_EVENT_FLAG_WAIT_AND = 0x01,
-            SYS_EVENT_FLAG_WAIT_OR = 0x02,
-            SYS_EVENT_FLAG_WAIT_CLEAR = 0x10,
-            SYS_EVENT_FLAG_WAIT_CLEAR_ALL = 0x20
+            SysEventFlagWaitAnd = 0x01,
+            SysEventFlagWaitOr = 0x02,
+            SysEventFlagWaitClear = 0x10,
+            SysEventFlagWaitClearAll = 0x20
         }
 
         private readonly MemoryManager _memoryManager;
@@ -20,6 +20,8 @@ namespace PS3Sharp.OS.LV2
         private ulong _value;
 
         internal uint Handle { get; }
+
+        // Can we implement this class without Monitor?
 
         internal LV2EventFlag(ulong initialValue, MemoryManager memoryManager)
         {
@@ -48,18 +50,13 @@ namespace PS3Sharp.OS.LV2
 
         internal ulong Wait(PpuThread ppu, SysEventFlagMode mode, ulong pattern, ulong us_timeout, out ulong resultValue)
         {
-
             lock (_lock)
             {
-
-                bool firstIteration = true;
                 bool isUsingTimeOut = us_timeout > 0;
                 DateTime deadline = DateTime.UtcNow + TimeSpan.FromMicroseconds(us_timeout);
 
                 while (!IsSatisfied(mode, pattern))
                 {
-                    firstIteration = false;
-
                     // Monitor.Wait() releases the lock and waits until the thread is notified by Monitor.Pulse
 
                     if (isUsingTimeOut)
@@ -79,7 +76,6 @@ namespace PS3Sharp.OS.LV2
                             resultValue = 0;
                             return CellETimedout;
                         }
-
                     }
                     else
                     {
@@ -93,7 +89,7 @@ namespace PS3Sharp.OS.LV2
                     }
                 }
 
-                resultValue = _value;   // this is not the error code
+                resultValue = _value;   // This is not the error code
                 Clear(mode, pattern);
                 Monitor.PulseAll(_lock);
 
@@ -122,37 +118,39 @@ namespace PS3Sharp.OS.LV2
 
         private bool IsSatisfied(SysEventFlagMode mode, ulong pattern)
         {
-            bool is_And = (mode & SysEventFlagMode.SYS_EVENT_FLAG_WAIT_AND) != 0;
-            bool is_or = (mode & SysEventFlagMode.SYS_EVENT_FLAG_WAIT_OR) != 0;
+            bool isAnd = (mode & SysEventFlagMode.SysEventFlagWaitAnd) != 0;
+            bool isOr = (mode & SysEventFlagMode.SysEventFlagWaitOr) != 0;
 
-            if (is_And)
+            if (isAnd == isOr)
             {
-                return (_value & pattern) == pattern;
-
+                throw new InvalidOperationException("Invalid event flag wait mode");
             }
-            else if (is_or)
-            {
-                return (_value & pattern) != 0;
 
+            if (isAnd)
+            {
+                // On all flags
+                return (_value & pattern) == pattern;
             }
             else
             {
-                throw new Exception($"[SysEventFlagMode] Unknown wait mode: 0x{(uint)mode:X8}");
+                // On any flag
+                return (_value & pattern) != 0;
             }
         }
 
         private void Clear(SysEventFlagMode mode, ulong pattern)
         {
-            bool clearPattern = (mode & SysEventFlagMode.SYS_EVENT_FLAG_WAIT_CLEAR) != 0;
-            bool clearAll = (mode & SysEventFlagMode.SYS_EVENT_FLAG_WAIT_CLEAR_ALL) != 0;
+            bool clearPattern = (mode & SysEventFlagMode.SysEventFlagWaitClear) != 0;
+            bool clearAll = (mode & SysEventFlagMode.SysEventFlagWaitClearAll) != 0;
 
             if (clearPattern)
             {
+                // Clear only pattern flags
                 _value &= ~pattern;
-
             }
             else if (clearAll)
             {
+                // Clear all
                 _value = 0;
             }
         }
