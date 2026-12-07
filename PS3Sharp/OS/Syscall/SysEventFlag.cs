@@ -22,14 +22,14 @@ namespace PS3Sharp.OS.Syscall
 
         internal ulong SysEventFlagCreate(PpuThread ppu)
         {
-            GuestPtr<BigEndian<uint>> id_ptr = ppu.ReadArg<GuestPtr<BigEndian<uint>>>(Arg0);
-            GuestVoidPtr attributes_ptr = ppu.ReadArg<GuestVoidPtr>(Arg1);
+            GuestPtr<BigEndian<uint>> idPtr = ppu.ReadArg<GuestPtr<BigEndian<uint>>>(Arg0);
+            GuestVoidPtr attributesPtr = ppu.ReadArg<GuestVoidPtr>(Arg1);
             ulong initialValue = ppu.ReadArg<ulong>(Arg2);
 
             LV2EventFlag eventFlag = new(initialValue, _memoryManager);
             AddEventFlag(eventFlag.Handle, eventFlag);
 
-            _memoryManager.Write<BigEndian<uint>>(id_ptr, eventFlag.Handle);
+            _memoryManager.Write<BigEndian<uint>>(idPtr, eventFlag.Handle);
 
             //Console.WriteLine($"[{ppu.ThreadName}] sys_event_flag_create id = 0x{eventFlag.Handle:X8}");
             return CellOk;
@@ -49,24 +49,23 @@ namespace PS3Sharp.OS.Syscall
             uint id = ppu.ReadArg<uint>(Arg0);
             ulong bitPattern = ppu.ReadArg<ulong>(Arg1);
             uint mode = ppu.ReadArg<uint>(Arg2);
-            GuestPtr<BigEndian<ulong>> result_ptr = ppu.ReadArg<GuestPtr<BigEndian<ulong>>>(Arg3);
-            ulong timeout_us = ppu.ReadArg<ulong>(Arg4);
+            GuestPtr<BigEndian<ulong>> resultPtr = ppu.ReadArg<GuestPtr<BigEndian<ulong>>>(Arg3);
+            ulong usTimeout = ppu.ReadArg<ulong>(Arg4);
 
             //Console.WriteLine($"[{ppu.ThreadName}] sys_event_flag_wait id = 0x{id:X8} mode = 0x{mode:X8} bp = 0x{bitPattern:X8}");
 
             if (TryGetEventFlag(id, out LV2EventFlag? eventFlag))
             {
-                ulong errorCode = eventFlag.Wait(ppu, (SysEventFlagMode)mode, bitPattern, timeout_us, out ulong result);
+                ulong errorCode = eventFlag.Wait(ppu, (SysEventFlagMode)mode, bitPattern, usTimeout, out ulong result);
 
                 //Console.WriteLine($"[{ppu.ThreadName}] sys_event_flag_wait: woke up - returned: 0x{result:X8}");
 
                 if (errorCode == CellOk)
                 {
-                    _memoryManager.Write<BigEndian<ulong>>(result_ptr, result);
+                    _memoryManager.Write<BigEndian<ulong>>(resultPtr, result);
                 }
 
                 return errorCode;
-
             }
             else
             {
@@ -84,7 +83,6 @@ namespace PS3Sharp.OS.Syscall
             if (TryGetEventFlag(id, out LV2EventFlag? eventFlag))
             {
                 eventFlag.Set(bitPattern);
-
             }
             else
             {
@@ -104,7 +102,6 @@ namespace PS3Sharp.OS.Syscall
             if (TryGetEventFlag(id, out LV2EventFlag? eventFlag))
             {
                 eventFlag.Clear(bitPattern);
-
             }
             else
             {
