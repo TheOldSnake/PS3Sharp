@@ -1,4 +1,3 @@
-using PS3Sharp.Common;
 using PS3Sharp.GuestMemory;
 using System.IO.Hashing;
 using static PS3Sharp.Cell.Rsx.RealitySynthesizer;
@@ -10,7 +9,7 @@ namespace PS3Sharp.Cell.Rsx
         // Dictionary key
         internal readonly record struct TextureCacheKey(uint Address, uint Width, uint Height, ulong Hash);
 
-        internal readonly struct Swizzle
+        internal readonly struct RsxSwizzle
         {
             internal readonly SwizzleChannel A { get; init; }
             internal readonly SwizzleChannel R { get; init; }
@@ -27,13 +26,17 @@ namespace PS3Sharp.Cell.Rsx
         }
 
         private static readonly string[] _swizzleStringTable = ["a", "r", "g", "b"];
-        internal static readonly Swizzle DefaultSwizzle = new()
+        internal static readonly RsxSwizzle DefaultSwizzle = new()
         {
             A = SwizzleChannel.A,
             R = SwizzleChannel.R,
             G = SwizzleChannel.G,
             B = SwizzleChannel.B,
         };
+
+        // Data buffer
+        private byte[] _data = new byte[4 * 1024];
+        private int _lastSize;
 
         // Atributes 
         internal uint Address => rsx.OffsetToAddress(Offset, MemoryLocation); // Final address
@@ -49,58 +52,123 @@ namespace PS3Sharp.Cell.Rsx
         internal uint Depth { get; set; }
         internal bool IsEnabled { get; set; }
 
+        internal TextureCacheKey CacheKey { get; set; } = new();
+
+        internal RsxSwizzle Swizzle => GetSwizzle();
         internal uint PixelFormatValue => Format & 0x00001F00;
         internal bool IsSurface => rsx.AddressIsSurface(Address);
+        internal bool IsCompressed => 
+            PixelFormatValue == Nv40TclTexFormatFormatDxt1 ||
+            PixelFormatValue == Nv40TclTexFormatFormatDxt3 || 
+            PixelFormatValue == Nv40TclTexFormatFormatDxt5;
 
-        internal ScratchBuffer ScratchBuffer { get; } = new ScratchBuffer();
-        internal TextureCacheKey CacheKey = new();
+        internal int BytesPerPixel => GetBytesPerPixel();
 
-        internal int GetSizeInBytes()
+        // This will return the last texture data if no fetch happened
+        internal ReadOnlySpan<byte> Data => _data.AsSpan(0, _lastSize);
+
+        internal void FetchTextureData(MemoryManager memoryManager)
         {
-            int pitch = (int)Pitch;
-            int height = (int)Height;
-            return IsCompressed() ? GetCompressedSize() : pitch * height;
-        }
+            // Size check & update
+            int size = IsCompressed ? GetCompressedSize() : (int)(Pitch * Height);
+            _lastSize = size;
 
-        internal Span<byte> GetScratchData()
-        {
-            int sizeInBytes = GetSizeInBytes();
-            Span<byte> data = ScratchBuffer.RequestBuffer<byte>(sizeInBytes);
-            return data;
-        }
-
-        internal Span<byte> GetLastScratchData()
-        {
-            return ScratchBuffer.GetLastRequestedBuffer<byte>();
-        }
-
-        internal int GetBytesPerPixel()
-        {
-            switch (PixelFormatValue)
+            if (size > _data.Length)
             {
-                case Nv40TclTexFormatFormatA8r8g8b8: return 4;
-                case Nv40TclTexFormatFormatR5g6b5: return 2;
-                case Nv40TclTexFormatFormatG8b8: return 2;
-                case Nv40TclTexFormatFormatL8: return 1;
-
-                default:
-                    throw new NotImplementedException($"[RSX] TODO: Texture Format = 0x{PixelFormatValue:X8}");
+                Array.Resize(ref _data, size);
             }
+
+            Span<byte> buffer = _data.AsSpan(0, size);
+
+            // Read a copy of the texture into the buffer
+            memoryManager.CopyBufferFromVirtualMemory(Address, buffer);
+
+            // Update the key
+            UpdateHashKey(buffer);
         }
 
-        internal bool IsCompressed()
+        private RsxSwizzle GetSwizzle()
         {
             uint pixelFormat = PixelFormatValue;
+            int swizzle = (int)SwizzleValue;
 
-            bool isCompressed =
-                pixelFormat == Nv40TclTexFormatFormatDxt1 ||
-                pixelFormat == Nv40TclTexFormatFormatDxt3 ||
-                pixelFormat == Nv40TclTexFormatFormatDxt5;
+            // the encoding index here is reversed (WZYX)
+            // check NV40TCL_TEX_SWIZZLE_S1 in PSL1GHT
+            int sw_a = swizzle & 3;
+            int sw_r = (swizzle >> 2) & 3;
+            int sw_g = (swizzle >> 4) & 3;
+            int sw_b = (swizzle >> 6) & 3;
 
-            return isCompressed;
+            // Compressed texture
+            if (IsCompressed)
+            {
+                return DefaultSwizzle;
+            }
+
+            // CELL_GCM_TEXTURE_B8 is a single channel format,
+            // we use the RED channel for all of them
+            if (pixelFormat == Nv40TclTexFormatFormatL8)
+            {
+                return new RsxSwizzle 
+                {
+                    A = SwizzleChannel.R,
+                    R = SwizzleChannel.R,
+                    G = SwizzleChannel.R,
+                    B = SwizzleChannel.R,
+                };
+            }
+
+            // NV40TCL_TEX_FORMAT_FORMAT_G8B8 
+            if (pixelFormat == Nv40TclTexFormatFormatG8b8)
+            {
+                return new RsxSwizzle 
+                {
+                    A = SwizzleChannel.R, 
+                    R = SwizzleChannel.G, 
+                    G = SwizzleChannel.R, 
+                    B = SwizzleChannel.G
+                };
+            }
+
+            // TODO: Handle more special cases
+
+            if (pixelFormat == Nv40TclTexFormatFormatA8r8g8b8 && !IsSurface)
+            {
+                // For A8R8G8B8 mode we used BGRA which sets the color channels correctly
+                // We have to reverse the swizzle lookup because our tabel is ARGB, but the indexer is BRGA
+                return new RsxSwizzle
+                {
+                    A = (SwizzleChannel)(3 - sw_a),
+                    R = (SwizzleChannel)(3 - sw_r),
+                    G = (SwizzleChannel)(3 - sw_g),
+                    B = (SwizzleChannel)(3 - sw_b)
+                };
+            }
+
+            // For modes that were uploaded with normal RGBA, the channels are already reversed due to the memory being big endian
+            // so we keep the indexer reversed too, so it matches the channels
+            return new RsxSwizzle
+            {
+                A = (SwizzleChannel)sw_a,
+                R = (SwizzleChannel)sw_r,
+                G = (SwizzleChannel)sw_g,
+                B = (SwizzleChannel)sw_b
+            };
         }
 
-        internal int GetCompressedSize()
+        private int GetBytesPerPixel()
+        {
+            return PixelFormatValue switch
+            {
+                Nv40TclTexFormatFormatA8r8g8b8 => 4,
+                Nv40TclTexFormatFormatR5g6b5 => 2,
+                Nv40TclTexFormatFormatG8b8 => 2,
+                Nv40TclTexFormatFormatL8 => 1,
+                _ => throw new NotImplementedException($"[RSX] TODO: Texture Format = 0x{PixelFormatValue:X8}"),
+            };
+        }
+
+        private int GetCompressedSize()
         {
             // DXT texture is divided into 4×4 blocks
             // the size of a single tile is either 8 or 16 bytes depending on the type
@@ -122,87 +190,8 @@ namespace PS3Sharp.Cell.Rsx
             return blocksWidth * blockHeight * bytesPerBlock;
         }
 
-        internal Swizzle GetSwizzle()
+        private void UpdateHashKey(ReadOnlySpan<byte> data)
         {
-
-            uint pixelFormat = PixelFormatValue;
-            int swizzle = (int)SwizzleValue;
-
-            // the encoding index here is reversed (WZYX)
-            // check NV40TCL_TEX_SWIZZLE_S1 in PSL1GHT
-            int sw_a = (swizzle & 3);
-            int sw_r = ((swizzle >> 2) & 3);
-            int sw_g = ((swizzle >> 4) & 3);
-            int sw_b = ((swizzle >> 6) & 3);
-
-            // Compressed texture
-            if (IsCompressed())
-            {
-                return DefaultSwizzle;
-            }
-
-            // CELL_GCM_TEXTURE_B8 is a single channel format,
-            // we use the RED channel for all of them
-            if (pixelFormat == Nv40TclTexFormatFormatL8)
-            {
-                return new Swizzle 
-                {
-                    A = SwizzleChannel.R,
-                    R = SwizzleChannel.R,
-                    G = SwizzleChannel.R,
-                    B = SwizzleChannel.R,
-                };
-            }
-
-            // NV40TCL_TEX_FORMAT_FORMAT_G8B8 
-            if (pixelFormat == Nv40TclTexFormatFormatG8b8)
-            {
-                return new Swizzle 
-                {
-                    A = SwizzleChannel.R, 
-                    R = SwizzleChannel.G, 
-                    G = SwizzleChannel.R, 
-                    B = SwizzleChannel.G
-                };
-            }
-
-            // TODO: Handle more special cases
-
-            if (pixelFormat == Nv40TclTexFormatFormatA8r8g8b8 && !IsSurface)
-            {
-                // For A8R8G8B8 mode we used BGRA which sets the color channels correctly
-                // We have to reverse the swizzle lookup because our tabel is ARGB, but the indexer is BRGA
-                return new Swizzle
-                {
-                    A = (SwizzleChannel)(3 - sw_a),
-                    R = (SwizzleChannel)(3 - sw_r),
-                    G = (SwizzleChannel)(3 - sw_g),
-                    B = (SwizzleChannel)(3 - sw_b)
-                };
-            }
-
-            // For modes that were uploaded with normal RGBA, the channels are already reversed due to the memory being big endian
-            // so we keep the indexer reversed too, so it matches the channels
-            return new Swizzle
-            {
-                A = (SwizzleChannel)sw_a,
-                R = (SwizzleChannel)sw_r,
-                G = (SwizzleChannel)sw_g,
-                B = (SwizzleChannel)sw_b
-            };
-        }
-
-        internal void FetchTextureData(MemoryManager memoryManager)
-        {
-            Span<byte> destination = GetScratchData();
-
-            // Read a copy of the texture into the scratch buffer
-            memoryManager.CopyBufferFromVirtualMemory(Address, destination);
-        }
-
-        internal void UpdateHashKey()
-        {
-            ReadOnlySpan<byte> data = GetLastScratchData();
             CacheKey = new()
             {
                 Address = Address,

@@ -256,10 +256,11 @@ namespace PS3Sharp.Renderers.GLBackend
             GL.Scissor(x, y, width, height);
         }
 
-        internal void SetIndexList<T>(Span<T> indices) where T : unmanaged
+        internal void SetIndexList<T>(ReadOnlySpan<T> indices) where T : unmanaged
         {
+            // TODO: Cache this
             GL.BindBuffer(BufferTarget.ElementArrayBuffer, _state.ElementBufferObject);
-            GL.BufferData(BufferTarget.ElementArrayBuffer, indices.Length * Unsafe.SizeOf<T>(), ref indices[0], BufferUsageHint.StreamDraw);
+            GL.BufferData(BufferTarget.ElementArrayBuffer, indices.Length * Unsafe.SizeOf<T>(), ref MemoryMarshal.GetReference(indices), BufferUsageHint.StreamDraw);
         }
 
         internal void SetIndexList<T>(List<T> indices) where T : unmanaged
@@ -349,7 +350,7 @@ namespace PS3Sharp.Renderers.GLBackend
         public void CreateVertexBuffer(int location, RsxVertexBuffer vertexBuffer)
         {
             // Data is ready in the scratch buffer
-            Span<byte> vertexData = vertexBuffer.GetLastScratchData();
+            ReadOnlySpan<byte> vertexData = vertexBuffer.Data;
             int handle = GL.GenBuffer();
             GL.BindBuffer(BufferTarget.ArrayBuffer, handle);
 
@@ -376,8 +377,7 @@ namespace PS3Sharp.Renderers.GLBackend
 
         public void CreateTexture(int location, RsxTexture texture)
         {
-            // Data should be ready in the scratch buffer
-            ReadOnlySpan<byte> data = texture.GetLastScratchData();
+            ReadOnlySpan<byte> data = texture.Data;
 
             // Create GL texture and bind it
             int handle = GL.GenTexture(); 
@@ -388,7 +388,7 @@ namespace PS3Sharp.Renderers.GLBackend
             PixelInternalFormat pixelInternalFormat = GetPixelInternalFormat(texture);
 
             // Upload data, this is probably the most expensive operation
-            if (texture.IsCompressed())
+            if (texture.IsCompressed)
             {
                 InternalFormat internalFormat = GetCompressedInternalFormat(texture);
                 UploadCompressedTextureData(internalFormat, width, height, data);
@@ -396,7 +396,7 @@ namespace PS3Sharp.Renderers.GLBackend
             else
             {
                 int pitchInBytes = (int)texture.Pitch;
-                int bytesPerPixel = texture.GetBytesPerPixel();
+                int bytesPerPixel = texture.BytesPerPixel;
                 int pitchInPixels = pitchInBytes / bytesPerPixel;
 
                 PixelType pixelType = GetPixelType(texture);
@@ -539,12 +539,12 @@ namespace PS3Sharp.Renderers.GLBackend
             GL.TexParameter(TextureTarget.Texture2D, TextureParameterName.TextureMagFilter, (int)magFilter);
 
             // Set swizzle parameters
-            RsxTexture.Swizzle rsxSwizzle = texture.GetSwizzle();
+            RsxTexture.RsxSwizzle swizzle = texture.Swizzle;
 
-            GL.TexParameter(TextureTarget.Texture2D, TextureParameterName.TextureSwizzleR, GLSwizzleTable[(int)rsxSwizzle.R]);
-            GL.TexParameter(TextureTarget.Texture2D, TextureParameterName.TextureSwizzleG, GLSwizzleTable[(int)rsxSwizzle.G]);
-            GL.TexParameter(TextureTarget.Texture2D, TextureParameterName.TextureSwizzleB, GLSwizzleTable[(int)rsxSwizzle.B]);
-            GL.TexParameter(TextureTarget.Texture2D, TextureParameterName.TextureSwizzleA, GLSwizzleTable[(int)rsxSwizzle.A]);
+            GL.TexParameter(TextureTarget.Texture2D, TextureParameterName.TextureSwizzleR, GLSwizzleTable[(int)swizzle.R]);
+            GL.TexParameter(TextureTarget.Texture2D, TextureParameterName.TextureSwizzleG, GLSwizzleTable[(int)swizzle.G]);
+            GL.TexParameter(TextureTarget.Texture2D, TextureParameterName.TextureSwizzleB, GLSwizzleTable[(int)swizzle.B]);
+            GL.TexParameter(TextureTarget.Texture2D, TextureParameterName.TextureSwizzleA, GLSwizzleTable[(int)swizzle.A]);
         }
 
         private static void SetVertexAttributes(int location, RsxVertexBuffer vertexBuffer)

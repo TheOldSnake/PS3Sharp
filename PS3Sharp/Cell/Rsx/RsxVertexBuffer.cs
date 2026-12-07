@@ -25,6 +25,10 @@ namespace PS3Sharp.Cell.Rsx
 
         private readonly MemoryManager _memoryManager;
 
+        // Data buffer
+        private byte[] _data = new byte[4 * 1024];
+        private int _lastSize;
+
         // Attributes 
         internal bool IsEnabled { get; set; }
         internal uint BufferAddress { get; set; }
@@ -34,13 +38,14 @@ namespace PS3Sharp.Cell.Rsx
         internal bool IsNormalized { get; set; }
         internal bool IsCompressed => AttribType == VertexFormatType.Compressed32;
 
+        // This will return the last vertex data if no fetch happened
+        internal ReadOnlySpan<byte> Data => _data.AsSpan(0, _lastSize);                              
+
         // Immediate data is currently only for floats
         internal List<float> ImmediateData { get; } = [];
         internal Span<float> ImmediateDataSpan => CollectionsMarshal.AsSpan(ImmediateData);
         internal bool HasImmediateData => ImmediateData.Count > 0;
 
-        // Scratch buffer to hold data
-        internal ScratchBuffer ScratchBuffer { get; } = new ScratchBuffer();
         internal VertexCacheKey CacheKey { get; private set; }
 
         internal RsxVertexBuffer(MemoryManager memoryManager)
@@ -48,53 +53,61 @@ namespace PS3Sharp.Cell.Rsx
             _memoryManager = memoryManager;
         }
 
-        internal Span<T> GetScratchData<T>(int elementsCount) where T : unmanaged
-        {
-            Span<T> data = ScratchBuffer.RequestBuffer<T>(elementsCount);
-            return data;
-        }
-
-        internal Span<byte> GetLastScratchData()
-        {
-            return ScratchBuffer.GetLastRequestedBuffer<byte>();
-        }
-
         internal void FetchVertexData(uint vertexCount, uint startOffset)
         {
             if (AttribType == VertexFormatType.Compressed32)
             {
                 FetchCompressedVertexBufferData(vertexCount, startOffset);
-                return;
             }
-
-            switch (AttribType)
+            else
             {
-                case VertexFormatType.NormalizedSigned16:
-                case VertexFormatType.Float16:
-                case VertexFormatType.Signed16:
-                    FetchVertexBufferData<ushort>(vertexCount, startOffset);
-                    break;
+                switch (AttribType)
+                {
+                    case VertexFormatType.NormalizedSigned16:
+                    case VertexFormatType.Float16:
+                    case VertexFormatType.Signed16:
+                        FetchVertexBufferData<ushort>(vertexCount, startOffset);
+                        break;
 
-                case VertexFormatType.Float32:
-                    FetchVertexBufferData<float>(vertexCount, startOffset);
-                    break;
+                    case VertexFormatType.Float32:
+                        FetchVertexBufferData<float>(vertexCount, startOffset);
+                        break;
 
-                case VertexFormatType.NormalizedUnsigned8:
-                case VertexFormatType.Unsigned8:
-                    FetchVertexBufferData<byte>(vertexCount, startOffset);
-                    break;
+                    case VertexFormatType.NormalizedUnsigned8:
+                    case VertexFormatType.Unsigned8:
+                        FetchVertexBufferData<byte>(vertexCount, startOffset);
+                        break;
 
-                case VertexFormatType.Undefined:
-                    throw new InvalidOperationException($"[RSX] Undefined AttribType");
+                    case VertexFormatType.Undefined:
+                        throw new InvalidOperationException($"[RSX] Undefined AttribType");
 
-                default:
-                    throw new NotImplementedException($"[RSX] Unhandled AttribType: {AttribType}");
+                    default:
+                        throw new NotImplementedException($"[RSX] Unhandled AttribType: {AttribType}");
+                }
             }
+
+            UpdateHashKey(Data);
         }
 
-        internal void UpdateHashKey()
+        private int GetVertexTypeSize()
         {
-            Span<byte> data = GetLastScratchData();
+            return AttribType switch
+            {
+                VertexFormatType.NormalizedSigned16 => 2,
+                VertexFormatType.Float32 => 4,
+                VertexFormatType.Float16 => 2,
+                VertexFormatType.NormalizedUnsigned8 => 1,
+                VertexFormatType.Signed16 => 2,
+                VertexFormatType.Compressed32 => 4,
+                VertexFormatType.Unsigned8 => 1,
+
+                VertexFormatType.Undefined => throw new InvalidOperationException($"[RSX] Undefined AttribType"),
+                _=> throw new NotImplementedException($"[RSX] Unhandled AttribType: {AttribType}"),
+            };
+        }
+
+        private void UpdateHashKey(ReadOnlySpan<byte> data)
+        {
             CacheKey = new()
             {
                 Address = BufferAddress,
@@ -108,34 +121,36 @@ namespace PS3Sharp.Cell.Rsx
         private void FetchVertexBufferData<T>(uint vertexCount, uint startOffset) where T : unmanaged
         {
             uint bufferAddress = BufferAddress;
-            uint elementsPerUnitCount = NumberOfElements;
+            uint vertexElementsCount = NumberOfElements;
             uint stride = Stride;
 
-            uint sizeOfT = (uint)Unsafe.SizeOf<T>();
+            // Size check & update
+            int size = (int)(NumberOfElements * vertexCount * GetVertexTypeSize());
+            _lastSize = size;
 
-            //Should never happen
-            if (stride < (ulong)elementsPerUnitCount * sizeOfT)
+            if (size > _data.Length)
             {
-                throw new Exception($"Invalid Stride: {stride}");
+                Array.Resize(ref _data, size);
             }
 
-            bufferAddress += (startOffset * stride);     // advance by the start amount of verts
-            int totalElements = (int)(vertexCount * elementsPerUnitCount);
-
-            // Write into a span over the scratch buffer
-            Span<T> vertexData = GetScratchData<T>(totalElements);
+            // Advance the start by the offset
+            bufferAddress += startOffset * stride;
 
             // Fill in the data
-            for (uint dataIndex = 0; dataIndex < vertexCount; dataIndex++)
-            {
-                uint dataMemoryOffset = dataIndex * stride;
-                uint dataBaseIndex = dataIndex * elementsPerUnitCount;
+            Span<byte> buffer = _data.AsSpan(0, size);
+            int typeSize = GetVertexTypeSize();
+            int currentIndex = 0;
 
-                for (uint element = 0; element < elementsPerUnitCount; element++)
+            for (uint vertex = 0; vertex < vertexCount; vertex++)
+            {
+                uint vertexDataAddress = bufferAddress + (vertex * stride);
+                for (uint vertexElement = 0; vertexElement < vertexElementsCount; vertexElement++)
                 {
-                    uint address = bufferAddress + dataMemoryOffset + (element * sizeOfT);
-                    T data = _memoryManager.Read<BigEndian<T>>(address);
-                    vertexData[(int)(dataBaseIndex + element)] = data;
+                    T data = _memoryManager.Read<BigEndian<T>>(vertexDataAddress);
+                    Unsafe.WriteUnaligned(ref buffer[currentIndex], data);
+
+                    vertexDataAddress += (uint)typeSize;
+                    currentIndex += typeSize;
                 }
             }
         }
@@ -151,20 +166,28 @@ namespace PS3Sharp.Cell.Rsx
                 throw new InvalidOperationException($"Unexpected number of elements for CMP32: {elementsPerVertex}");
             }
 
-            bufferAddress += startOffset * stride;     // advance by the start amount of verts
-            int totalElements = (int)vertexCount;
+            // Size check & update
+            int size = (int)(vertexCount * GetVertexTypeSize());
+            _lastSize = size;
 
-            // Write into a span over the scratch buffer
-            Span<uint> vertexData = GetScratchData<uint>(totalElements);
+            if (size > _data.Length) 
+            {
+                Array.Resize(ref _data, size);
+            }
+
+            // Advance the start by the offset
+            bufferAddress += startOffset * stride;
 
             // Fill in the data
-            int dataIndex = 0;
+            Span<byte> buffer = _data.AsSpan(0, size);
+            int currentIndex = 0;
 
             for (uint vertex = 0; vertex < vertexCount; vertex++)
             {
-                uint address = bufferAddress + (vertex * stride);
-                uint data = _memoryManager.Read<BigEndian<uint>>(address);
-                vertexData[dataIndex++] = data;
+                uint vertexAddress = bufferAddress + (vertex * stride);
+                uint data = _memoryManager.Read<BigEndian<uint>>(vertexAddress);
+                Unsafe.WriteUnaligned(ref buffer[currentIndex], data);
+                currentIndex += 4;
             }
         }
 

@@ -1,6 +1,5 @@
 using PS3Sharp.Common;
 using PS3Sharp.GuestMemory;
-using System.Numerics;
 using System.Runtime.CompilerServices;
 
 namespace PS3Sharp.Cell.Rsx
@@ -14,93 +13,84 @@ namespace PS3Sharp.Cell.Rsx
         }
 
         private readonly MemoryManager _memoryManager;
+
+        // Data buffer
+        private byte[] _data = new byte[4 * 1024];
+        private int _lastSize;
+
         internal uint BufferAddress { get; set; }                 // Index list address
         internal IndexArrayType Type { get; set; }                // Index list element type
-        internal int TotalElements { get; private set; }
-        internal ScratchBuffer ScratchBuffer = new();
+        internal int ElementCount { get; private set; }           // Current element count
+        internal uint MaxElement { get; private set; }            // Max element
+
+        // This will return the last index array data if no fetch happened
+        internal ReadOnlySpan<byte> Data => _data.AsSpan(0, _lastSize);
 
         internal RsxIndexArray(MemoryManager memoryManager)
         {
             _memoryManager = memoryManager;
         }
 
-        // I don't like passing the Queue here
-        internal uint SetupIndexArray(Queue<BigEndian<uint>> param)
-        {
-            uint max = 0;
-
-            switch (Type)
-            {
-                case IndexArrayType.IndexArrayI16:
-                    DecodeAndFill<ushort>(param);
-                    max = GetMax<ushort>();
-                    break;
-
-                case IndexArrayType.IndexArrayI32: // TODO
-
-                default:
-                    throw new Exception($"[TODO] Unimplemented IndexArrayType: {Type}");
-            }
-
-            return max;
-        }
-
-        internal T GetMax<T>() where T : unmanaged, INumber<T>
-        {
-            Span<T> buffer = ScratchBuffer.GetLastRequestedBuffer<T>();
-            T max = buffer[0];
-
-            for (int i = 0; i < buffer.Length; i++)
-            {
-                if (buffer[i] > max)
-                {
-                    max = buffer[i];
-                }
-            }
-
-            return max;
-        }
-
-        internal Span<byte> GetLastScratchData()
-        {
-            return ScratchBuffer.GetLastRequestedBuffer<byte>();
-        }
-
         internal void Reset()
         {
-            TotalElements = 0;
+            _lastSize = 0;
+            ElementCount = 0;
+            MaxElement = 0;
         }
 
-        private void DecodeAndFill<T>(Queue<BigEndian<uint>> param) where T : unmanaged, INumber<T>
+        internal void AppendIndexArray(uint indexStart, uint indicesCount)
         {
-            while (param.Count > 0)
+            uint currentAddress = BufferAddress;
+            int elementSize = GetIndexElementSize();      
+            int byteSize = (int)indicesCount * elementSize;
+
+            // Size check (for appending data)
+            int required = byteSize + _lastSize;
+            if (required > _data.Length)
             {
-                uint info = param.Dequeue();
-                uint startIndex = info & 0xFFFFFF;
-                uint indicesCount = (info >> 24) + 1;
-                FillIndexList<T>(startIndex, indicesCount);
+                Array.Resize(ref _data, required);
             }
+
+            // Advance the start by the offset
+            currentAddress += indexStart * (uint)elementSize;
+
+            // Append the data
+            Span<byte> buffer = _data.AsSpan(_lastSize, byteSize);
+            int destIndex = 0;
+
+            for (int index = 0; index < indicesCount; index++)
+            {
+                uint data = ReadData(currentAddress);
+                Unsafe.WriteUnaligned(ref buffer[destIndex], data);
+                MaxElement = uint.Max(data, MaxElement);
+
+                currentAddress += (uint)elementSize;
+                destIndex += elementSize;
+            }
+
+            // Size update
+            _lastSize = required;
+            ElementCount += (int)indicesCount;
         }
 
-        private void FillIndexList<T>(uint indexStart, uint indicesCount) where T : unmanaged, INumber<T>
+        private int GetIndexElementSize()
         {
-            uint sizeOfT = (uint)Unsafe.SizeOf<T>();
-            int previousTotal = TotalElements;
-            uint currentAddress = BufferAddress + (indexStart * sizeOfT);
-
-            // This is to append data to the buffer without overwriting - we need a better way.
-            int newTotal = previousTotal + (int)indicesCount;
-            Span<T> buffer = ScratchBuffer.RequestBuffer<T>(newTotal).Slice(previousTotal);
-
-            // Note: We can't use MemoryManager.ReadBufferFromVirtualMemory because it does not handle endianness
-
-            for (uint i = 0; i < buffer.Length; i++)
+            return Type switch
             {
-                buffer[(int)i] = _memoryManager.Read<BigEndian<T>>(currentAddress);
-                currentAddress += sizeOfT;
-            }
+                IndexArrayType.IndexArrayI32 => 4,
+                IndexArrayType.IndexArrayI16 => 2,
+                _ => throw new InvalidOperationException($"Invalid IndexArrayType: {Type}"),
+            };
+        }
 
-            TotalElements = newTotal;
+        private uint ReadData(uint address)
+        {
+            return Type switch
+            {
+                IndexArrayType.IndexArrayI32 => (uint)_memoryManager.Read<BigEndian<uint>>(address),
+                IndexArrayType.IndexArrayI16 => _memoryManager.Read<BigEndian<ushort>>(address),
+                _ => throw new InvalidOperationException($"Invalid IndexArrayType: {Type}"),
+            };
         }
     }
 }

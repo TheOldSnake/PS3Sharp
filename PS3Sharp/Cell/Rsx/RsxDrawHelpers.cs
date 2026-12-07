@@ -207,7 +207,6 @@ namespace PS3Sharp.Cell.Rsx
                 if (vertexBuffer.IsEnabled && vertexBuffer.NumberOfElements > 0)
                 {
                     vertexBuffer.FetchVertexData(vertexCount, startOffset);
-                    vertexBuffer.UpdateHashKey();
                 }
             });
 
@@ -343,7 +342,6 @@ namespace PS3Sharp.Cell.Rsx
                 }
 
                 texture.FetchTextureData(_memoryManager);
-                texture.UpdateHashKey();
             });
 
             for (int location = 0; location < CurrentState.Textures.Length; location++)

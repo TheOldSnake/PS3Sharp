@@ -1404,32 +1404,33 @@ namespace PS3Sharp.Cell.Rsx
 
         private void IndexBatchDraw(Queue<BigEndian<uint>> param)
         {
-            // Draw indexed -> GL DrawElements
+            // Draw indexed is mapped to GL DrawElements
             // Each param is a draw call
 
-            //uint maxIndex = 0;
-            //uint totalCount = 0;
-            //switch (CurrentState.ElementBuffer.ElementBufferType) {
-            //    case DrawElementsType.UnsignedShort:
-            //        (maxIndex, totalCount) = SetupIndexList<ushort>(param);
-            //        break;
-            //}
-
             CurrentState.IndexArray.Reset();
-            uint maxIndex = CurrentState.IndexArray.SetupIndexArray(param);
-            Span<byte> data = CurrentState.IndexArray.GetLastScratchData();
+
+            while (param.Count > 0)
+            {
+                uint info = param.Dequeue();
+                uint startIndex = info & 0xFFFFFF;
+                uint indicesCount = (info >> 24) + 1;
+                CurrentState.IndexArray.AppendIndexArray(startIndex, indicesCount);
+            }
+
+            uint maxIndex = CurrentState.IndexArray.MaxElement;
+            ReadOnlySpan<byte> data = CurrentState.IndexArray.Data;
 
             // Set up vertex array and draw
             // we don't know the total vertices in the vertex buffer,
-            // but we know that we need to read (maxIndex + 1) vertices   
+            // but we know that we need to read (maxIndex + 1) vertices
             uint vertexCount = maxIndex + 1;
             SetupRenderer(vertexCount);
 
             // Send raw bytes anyways, the type is an argument of the draw call
-            GLRenderer.SetIndexList<byte>(data);
+            GLRenderer.SetIndexList(data);
 
             // Draw
-            GLRenderer.DrawElements(CurrentState.BeginMode, (int)CurrentState.IndexArray.TotalElements, CurrentState.IndexArray.Type);
+            GLRenderer.DrawElements(CurrentState.BeginMode, CurrentState.IndexArray.ElementCount, CurrentState.IndexArray.Type);
             CurrentState.FrameDirty = true;
 
             //Console.WriteLine($"RSX NV40TCL_VB_INDEX_BATCH_DRAW count = {indicesTotalCount}");
