@@ -1,6 +1,4 @@
-using PS3Sharp.Common;
 using System.Numerics;
-using System.Runtime.CompilerServices;
 using static PS3Sharp.Cell.Rsx.RsxState;
 using static PS3Sharp.Renderers.IEmulatorRenderer;
 
@@ -148,54 +146,6 @@ namespace PS3Sharp.Cell.Rsx
                 GLRenderer.UploadUniform3("viewport_scale", CurrentState.ViewPortScale.AsVector3());
                 CurrentState.ViewPortScaleDirty = false;
             }
-        }
-
-        internal (T, uint) SetupIndexList<T>(Queue<BigEndian<uint>> param) where T : unmanaged, INumber<T>
-        {
-            // TODO: Optimize this with scratch buffers and caches  
-
-            // Build the index list from NV40TCL_VB_INDEX_BATCH_DRAW parameters
-            List<T> indexList = new();
-            T maxIndex = T.Zero;
-
-            while (param.Count > 0)
-            {
-                uint info = param.Dequeue();
-                uint startIndex = info & 0xFFFFFF;
-                uint indicesCount = (info >> 24) + 1;
-
-                T batchMax = FillIndexList<T>(indexList, CurrentState.IndexArray.BufferAddress, startIndex, indicesCount);
-
-                if (batchMax > maxIndex)
-                {
-                    maxIndex = batchMax;
-                }
-            }
-
-            GLRenderer.SetIndexList<T>(indexList);
-            return (maxIndex, (uint)indexList.Count);
-        }
-
-        internal T FillIndexList<T>(List<T> indexList, uint elementBufferAddress, uint indexStart, uint indicesCount) where T : unmanaged, INumber<T>
-        {
-            uint sizeOfT = (uint)Unsafe.SizeOf<T>();
-            T max = T.Zero;
-
-            elementBufferAddress += (indexStart * sizeOfT);
-
-            for (uint i = 0; i < indicesCount; i++)
-            {
-                uint address = elementBufferAddress + (i * sizeOfT);
-                T data = _memoryManager.Read<BigEndian<T>>(address);
-                indexList.Add(data);
-
-                if (i == 0 || data > max)
-                {
-                    max = data;
-                }
-            }
-
-            return max;
         }
 
         internal void SetVertexData(uint vertexCount, uint startOffset)
