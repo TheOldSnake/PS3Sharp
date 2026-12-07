@@ -87,7 +87,7 @@ namespace PS3Sharp.Cell.Rsx
         {
             return Type switch
             {
-                IndexArrayType.IndexArrayI32 => (uint)_memoryManager.Read<BigEndian<uint>>(address),
+                IndexArrayType.IndexArrayI32 => _memoryManager.Read<BigEndian<uint>>(address),
                 IndexArrayType.IndexArrayI16 => _memoryManager.Read<BigEndian<ushort>>(address),
                 _ => throw new InvalidOperationException($"Invalid IndexArrayType: {Type}"),
             };
