@@ -3,25 +3,14 @@ using PS3Sharp.GuestMemory;
 using System.IO.Hashing;
 using System.Runtime.CompilerServices;
 using System.Runtime.InteropServices;
+using static PS3Sharp.Cell.Rsx.RsxConstants;
 
 namespace PS3Sharp.Cell.Rsx
 {
     internal sealed class RsxVertexBuffer
     {
         // Dictionary key
-        internal readonly record struct VertexCacheKey(uint Address, VertexFormatType Type, uint NumberOfElements, uint Stride, ulong Hash);
-
-        internal enum VertexFormatType : int
-        {
-            Undefined = 0,
-            NormalizedSigned16 = 1,
-            Float32 = 2,
-            Float16 = 3,
-            NormalizedUnsigned8 = 4,
-            Signed16 = 5,
-            Compressed32 = 6,
-            Unsigned8 = 7
-        }
+        internal readonly record struct VertexCacheKey(uint Address, RsxVertexFormatType Type, uint NumberOfElements, uint Stride, ulong Hash);
 
         private readonly MemoryManager _memoryManager;
 
@@ -32,11 +21,11 @@ namespace PS3Sharp.Cell.Rsx
         // Attributes 
         internal bool IsEnabled { get; set; }
         internal uint BufferAddress { get; set; }
-        internal VertexFormatType AttribType { get; set; }
+        internal RsxVertexFormatType AttribType { get; set; }
         internal uint NumberOfElements { get; set; }
         internal uint Stride { get; set; }
         internal bool IsNormalized { get; set; }
-        internal bool IsCompressed => AttribType == VertexFormatType.Compressed32;
+        internal bool IsCompressed => AttribType == RsxVertexFormatType.Compressed32;
 
         // This will return the last vertex data if no fetch happened
         internal ReadOnlySpan<byte> Data => _data.AsSpan(0, _lastSize);                              
@@ -55,7 +44,7 @@ namespace PS3Sharp.Cell.Rsx
 
         internal void FetchVertexData(uint vertexCount, uint startOffset)
         {
-            if (AttribType == VertexFormatType.Compressed32)
+            if (AttribType == RsxVertexFormatType.Compressed32)
             {
                 FetchCompressedVertexBufferData(vertexCount, startOffset);
             }
@@ -63,22 +52,22 @@ namespace PS3Sharp.Cell.Rsx
             {
                 switch (AttribType)
                 {
-                    case VertexFormatType.NormalizedSigned16:
-                    case VertexFormatType.Float16:
-                    case VertexFormatType.Signed16:
+                    case RsxVertexFormatType.NormalizedSigned16:
+                    case RsxVertexFormatType.Float16:
+                    case RsxVertexFormatType.Signed16:
                         FetchVertexBufferData<ushort>(vertexCount, startOffset);
                         break;
 
-                    case VertexFormatType.Float32:
+                    case RsxVertexFormatType.Float32:
                         FetchVertexBufferData<float>(vertexCount, startOffset);
                         break;
 
-                    case VertexFormatType.NormalizedUnsigned8:
-                    case VertexFormatType.Unsigned8:
+                    case RsxVertexFormatType.NormalizedUnsigned8:
+                    case RsxVertexFormatType.Unsigned8:
                         FetchVertexBufferData<byte>(vertexCount, startOffset);
                         break;
 
-                    case VertexFormatType.Undefined:
+                    case RsxVertexFormatType.Undefined:
                         throw new InvalidOperationException($"[RSX] Undefined AttribType");
 
                     default:
@@ -93,15 +82,15 @@ namespace PS3Sharp.Cell.Rsx
         {
             return AttribType switch
             {
-                VertexFormatType.NormalizedSigned16 => 2,
-                VertexFormatType.Float32 => 4,
-                VertexFormatType.Float16 => 2,
-                VertexFormatType.NormalizedUnsigned8 => 1,
-                VertexFormatType.Signed16 => 2,
-                VertexFormatType.Compressed32 => 4,
-                VertexFormatType.Unsigned8 => 1,
+                RsxVertexFormatType.NormalizedSigned16 => 2,
+                RsxVertexFormatType.Float32 => 4,
+                RsxVertexFormatType.Float16 => 2,
+                RsxVertexFormatType.NormalizedUnsigned8 => 1,
+                RsxVertexFormatType.Signed16 => 2,
+                RsxVertexFormatType.Compressed32 => 4,
+                RsxVertexFormatType.Unsigned8 => 1,
 
-                VertexFormatType.Undefined => throw new InvalidOperationException($"[RSX] Undefined AttribType"),
+                RsxVertexFormatType.Undefined => throw new InvalidOperationException($"[RSX] Undefined AttribType"),
                 _=> throw new NotImplementedException($"[RSX] Unhandled AttribType: {AttribType}"),
             };
         }

@@ -1,6 +1,6 @@
 using PS3Sharp.GuestMemory;
 using System.IO.Hashing;
-using static PS3Sharp.Cell.Rsx.RealitySynthesizer;
+using static PS3Sharp.Cell.Rsx.RsxConstants;
 
 namespace PS3Sharp.Cell.Rsx
 {
@@ -11,27 +11,19 @@ namespace PS3Sharp.Cell.Rsx
 
         internal readonly struct RsxSwizzle
         {
-            internal readonly SwizzleChannel A { get; init; }
-            internal readonly SwizzleChannel R { get; init; }
-            internal readonly SwizzleChannel G { get; init; }
-            internal readonly SwizzleChannel B { get; init; }
-        }
-
-        internal enum SwizzleChannel : int
-        {
-            A = 0,
-            R = 1,
-            G = 2,
-            B = 3,
+            internal readonly RsxSwizzleChannel A { get; init; }
+            internal readonly RsxSwizzleChannel R { get; init; }
+            internal readonly RsxSwizzleChannel G { get; init; }
+            internal readonly RsxSwizzleChannel B { get; init; }
         }
 
         private static readonly string[] _swizzleStringTable = ["a", "r", "g", "b"];
         internal static readonly RsxSwizzle DefaultSwizzle = new()
         {
-            A = SwizzleChannel.A,
-            R = SwizzleChannel.R,
-            G = SwizzleChannel.G,
-            B = SwizzleChannel.B,
+            A = RsxSwizzleChannel.A,
+            R = RsxSwizzleChannel.R,
+            G = RsxSwizzleChannel.G,
+            B = RsxSwizzleChannel.B,
         };
 
         // Data buffer
@@ -111,10 +103,10 @@ namespace PS3Sharp.Cell.Rsx
             {
                 return new RsxSwizzle 
                 {
-                    A = SwizzleChannel.R,
-                    R = SwizzleChannel.R,
-                    G = SwizzleChannel.R,
-                    B = SwizzleChannel.R,
+                    A = RsxSwizzleChannel.R,
+                    R = RsxSwizzleChannel.R,
+                    G = RsxSwizzleChannel.R,
+                    B = RsxSwizzleChannel.R,
                 };
             }
 
@@ -123,10 +115,10 @@ namespace PS3Sharp.Cell.Rsx
             {
                 return new RsxSwizzle 
                 {
-                    A = SwizzleChannel.R, 
-                    R = SwizzleChannel.G, 
-                    G = SwizzleChannel.R, 
-                    B = SwizzleChannel.G
+                    A = RsxSwizzleChannel.R, 
+                    R = RsxSwizzleChannel.G, 
+                    G = RsxSwizzleChannel.R, 
+                    B = RsxSwizzleChannel.G
                 };
             }
 
@@ -138,10 +130,10 @@ namespace PS3Sharp.Cell.Rsx
                 // We have to reverse the swizzle lookup because our tabel is ARGB, but the indexer is BRGA
                 return new RsxSwizzle
                 {
-                    A = (SwizzleChannel)(3 - sw_a),
-                    R = (SwizzleChannel)(3 - sw_r),
-                    G = (SwizzleChannel)(3 - sw_g),
-                    B = (SwizzleChannel)(3 - sw_b)
+                    A = (RsxSwizzleChannel)(3 - sw_a),
+                    R = (RsxSwizzleChannel)(3 - sw_r),
+                    G = (RsxSwizzleChannel)(3 - sw_g),
+                    B = (RsxSwizzleChannel)(3 - sw_b)
                 };
             }
 
@@ -149,10 +141,10 @@ namespace PS3Sharp.Cell.Rsx
             // so we keep the indexer reversed too, so it matches the channels
             return new RsxSwizzle
             {
-                A = (SwizzleChannel)sw_a,
-                R = (SwizzleChannel)sw_r,
-                G = (SwizzleChannel)sw_g,
-                B = (SwizzleChannel)sw_b
+                A = (RsxSwizzleChannel)sw_a,
+                R = (RsxSwizzleChannel)sw_r,
+                G = (RsxSwizzleChannel)sw_g,
+                B = (RsxSwizzleChannel)sw_b
             };
         }
 

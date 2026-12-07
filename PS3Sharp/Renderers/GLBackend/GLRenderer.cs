@@ -4,7 +4,7 @@ using PS3Sharp.Cell.Rsx;
 using System.Numerics;
 using System.Runtime.CompilerServices;
 using System.Runtime.InteropServices;
-using static PS3Sharp.Cell.Rsx.RsxState;
+using static PS3Sharp.Cell.Rsx.RsxConstants;
 using static PS3Sharp.Renderers.IEmulatorRenderer;
 
 namespace PS3Sharp.Renderers.GLBackend
@@ -47,7 +47,7 @@ namespace PS3Sharp.Renderers.GLBackend
             _gameWindow.SwapBuffers();
         }
 
-        internal void SetDrawingSurface(uint address)
+        public void SetDrawingSurface(uint address)
         {
             // Activate the fbo texture unit, we don't want to bind to one of the 16 units accidentally
             GL.ActiveTexture(TextureUnit.Texture0 + _state.FboTextureUnit);
@@ -74,22 +74,23 @@ namespace PS3Sharp.Renderers.GLBackend
             GL.ActiveTexture(TextureUnit.Texture0);
         }
 
-        internal bool UploadConstant(float[] values)
+        public bool SetVertexConstants(ReadOnlySpan<float> values)
         {
             int c_location = GL.GetUniformLocation(_state.CurrentProgramHandle, $"c[0]");
             const int count = 468;
 
             if (c_location != -1)
             {
-                GL.Uniform4(c_location, count, values);
+                GL.Uniform4(c_location, count, ref MemoryMarshal.GetReference(values));
                 return true;
             }
 
             return false;
         }
 
-        internal bool UploadUniform4(string name, Vector4 value)
+        public bool SetFragmentConstant(uint address, Vector4 value)
         {
+            string name = $"u_{address:x}";
             int location = GL.GetUniformLocation(_state.CurrentProgramHandle, name);
 
             if (location != -1)
@@ -101,66 +102,22 @@ namespace PS3Sharp.Renderers.GLBackend
             return false;
         }
 
-        internal void UploadUniform3(string name, Vector3 value)
-        {
-            int location = GL.GetUniformLocation(_state.CurrentProgramHandle, name);
-
-            if (location == -1)
-            {
-                return;
-            }
-
-            GL.Uniform3(location, value.X, value.Y, value.Z);
-        }
-
-        internal void UploadUniform2I(string name, Vector2 value)
-        {
-            int location = GL.GetUniformLocation(_state.CurrentProgramHandle, name);
-
-            if (location == -1)
-            {
-                return;
-            }
-
-            GL.Uniform2(location, (int)value.X, (int)value.Y);
-        }
-
-        internal void SetTextureView(int tex, PixelInternalFormat pixelInternalFormat, int numLevels, int numLayers)
-        {
-            GL.TextureView(tex, TextureTarget.Texture2D, 0, pixelInternalFormat, 0, numLevels, 0, numLayers);
-        }
-
-        internal void SetPixelStoreParameters(int swapBytes, int unpackRowLength)
-        {
-            if (_state.UnpackSwapBytes != swapBytes)
-            {
-                _state.UnpackSwapBytes = swapBytes;
-                GL.PixelStore(PixelStoreParameter.UnpackSwapBytes, _state.UnpackSwapBytes);
-            }
-
-            if (_state.UnpackRowLength != unpackRowLength)
-            {
-                _state.UnpackRowLength = unpackRowLength;
-                GL.PixelStore(PixelStoreParameter.UnpackRowLength, _state.UnpackRowLength);
-            }
-        }
-
-        internal void ClearColorBuffer()
+        public void ClearColorBuffer()
         {
             GL.Clear(ClearBufferMask.ColorBufferBit);
         }
 
-        internal void ClearDepthBuffer()
+        public void ClearDepthBuffer()
         {
             GL.Clear(ClearBufferMask.DepthBufferBit);
         }
 
-        internal void ClearStencilBuffer()
+        public void ClearStencilBuffer()
         {
             GL.Clear(ClearBufferMask.StencilBufferBit);
         }
 
-        internal void SetClearColor(float r, float g, float b, float a)
+        public void SetClearColor(float r, float g, float b, float a)
         {
             Vector4 color = new(r, g, b, a);
 
@@ -171,7 +128,7 @@ namespace PS3Sharp.Renderers.GLBackend
             }
         }
 
-        internal void SetBlendColor(float r, float g, float b, float a)
+        public void SetBlendColor(float r, float g, float b, float a)
         {
             Vector4 color = new(r, g, b, a);
 
@@ -182,7 +139,7 @@ namespace PS3Sharp.Renderers.GLBackend
             }
         }
 
-        internal void SetColorMask(bool r, bool g, bool b, bool a)
+        public void SetColorMask(bool r, bool g, bool b, bool a)
         {
             Span<bool> currentMask = _state.ColorMask;
             Span<bool> newMask = [r, g, b, a];
@@ -194,38 +151,53 @@ namespace PS3Sharp.Renderers.GLBackend
             }
         }
 
-        internal void EnableAttrib(int index)
+        public void SetVertexBufferEnabled(int index, bool enabled)
         {
-            GL.EnableVertexAttribArray(index);
+            if (enabled)
+            {
+                GL.EnableVertexAttribArray(index);
+            }
+            else
+            {
+                GL.DisableVertexAttribArray(index);
+            }
         }
 
-        internal void DisableAttrib(int index)
+        public void SetBlending(bool enabled)
         {
-            GL.DisableVertexAttribArray(index);
+            if (enabled)
+            {
+                GL.Enable(EnableCap.Blend);
+            }
+            else
+            {
+                GL.Disable(EnableCap.Blend);
+            }
         }
 
-        internal void EnableBlending()
-        {
-            GL.Enable(EnableCap.Blend);
-        }
-
-        internal void DisableBlending()
-        {
-            GL.Disable(EnableCap.Blend);
-        }
-
-        internal void SetBlendFactors(RsxState.RsxBlendFactor srcFactor, RsxState.RsxBlendFactor dstFactor, RsxState.RsxBlendFactor srcAlphaFactor, RsxState.RsxBlendFactor dstAlphaFactor)
+        public void SetBlendSrcFactors(RsxBlendFactor srcFactor, RsxBlendFactor srcAlphaFactor)
         {
             BlendingFactorSrc src = GetSrcBlendFactors(srcFactor);
             BlendingFactorSrc srcAlpha = GetSrcBlendFactors(srcAlphaFactor);
 
-            BlendingFactorDest dst = GetDstBlendFactors(dstFactor);
-            BlendingFactorDest dstAlpha = GetDstBlendFactors(dstAlphaFactor);
+            _state.SrcFactor = src;
+            _state.SrcAlphaFactor = srcAlpha;
 
-            GL.BlendFuncSeparate(src, dst, srcAlpha, dstAlpha);
+            GL.BlendFuncSeparate(_state.SrcFactor, _state.DestFactor, _state.SrcAlphaFactor, _state.DestAlphaFactor);
         }
 
-        internal void SetBlendEquation(RsxState.RsxBlendEquation rgb, RsxState.RsxBlendEquation alpha)
+        public void SetBlendDestFactors(RsxBlendFactor destFactor, RsxBlendFactor destAlphaFactor)
+        {
+            BlendingFactorDest dest = GetDestBlendFactors(destFactor);
+            BlendingFactorDest destAlpha = GetDestBlendFactors(destAlphaFactor);
+
+            _state.DestFactor = dest;
+            _state.DestAlphaFactor = destAlpha;
+
+            GL.BlendFuncSeparate(_state.SrcFactor, _state.DestFactor, _state.SrcAlphaFactor, _state.DestAlphaFactor);
+        }
+
+        public void SetBlendEquation(RsxBlendEquation rgb, RsxBlendEquation alpha)
         {
             BlendEquationMode rgbMode = GetBlendEquationMode(rgb);
             BlendEquationMode alphaMode = GetBlendEquationMode(rgb);
@@ -233,53 +205,57 @@ namespace PS3Sharp.Renderers.GLBackend
             GL.BlendEquationSeparate(rgbMode, alphaMode);
         }
 
-        internal void EnabelDepthTest()
+        public void SetDepthFunction(uint function)
         {
-            GL.Enable(EnableCap.DepthTest);
+            GL.DepthFunc((DepthFunction)function);
         }
 
-        internal void DisableDepthTest()
+        public void SetDepthTest(bool enabled)
         {
-            GL.Disable(EnableCap.DepthTest);
+            if (enabled)
+            {
+                GL.Enable(EnableCap.DepthTest);
+            }
+            else
+            {
+                GL.Disable(EnableCap.DepthTest);
+            }
         }
 
-        internal void SetDepthFunction(DepthFunction function)
-        {
-            GL.DepthFunc(function);
-        }
-
-        internal void SetDepthMask(bool mask)
+        public void SetDepthMask(bool mask)
         {
             GL.DepthMask(mask);
         }
 
-        internal void SetScissor(int x, int y, int width, int height)
+        public void SetScissorHorizontal(int x, int width)
         {
-            GL.Scissor(x, y, width, height);
+            _state.ScissorX = x;
+            _state.ScissorWidth = width;
+
+            GL.Scissor(_state.ScissorX, _state.ScissorY, _state.ScissorWidth, _state.ScissorHeight);
         }
 
-        internal void SetIndexList<T>(ReadOnlySpan<T> indices) where T : unmanaged
+        public void SetScissorVertical(int y, int height)
         {
-            // TODO: Cache this
-            GL.BindBuffer(BufferTarget.ElementArrayBuffer, _state.ElementBufferObject);
-            GL.BufferData(BufferTarget.ElementArrayBuffer, indices.Length * Unsafe.SizeOf<T>(), ref MemoryMarshal.GetReference(indices), BufferUsageHint.StreamDraw);
+            _state.ScissorY = y;
+            _state.ScissorHeight = height;
+
+            GL.Scissor(_state.ScissorX, _state.ScissorY, _state.ScissorWidth, _state.ScissorHeight);
         }
 
-        internal void SetIndexList<T>(List<T> indices) where T : unmanaged
-        {
-            Span<T> indicesAsSpan = CollectionsMarshal.AsSpan<T>(indices);
-            GL.BindBuffer(BufferTarget.ElementArrayBuffer, _state.ElementBufferObject);
-            GL.BufferData(BufferTarget.ElementArrayBuffer, indicesAsSpan.Length * Unsafe.SizeOf<T>(), ref indicesAsSpan[0], BufferUsageHint.StreamDraw);
-        }
-
-        internal void DrawElements(RsxState.RsxPrimitive mode, int count, RsxIndexArray.IndexArrayType indexArrayType)
+        public void IndexBatchDraw(RsxPrimitive mode, int count, RsxIndexArrayType indexArrayType, ReadOnlySpan<byte> indices)
         {
             DrawElementsType type = GetDrawElementsType(indexArrayType);
             PrimitiveType primitive = GetPrimitiveType(mode);
+
+            // TODO: Cache the EBO
+            GL.BindBuffer(BufferTarget.ElementArrayBuffer, _state.ElementBufferObject);
+            GL.BufferData(BufferTarget.ElementArrayBuffer, indices.Length, ref MemoryMarshal.GetReference(indices), BufferUsageHint.StreamDraw);
+
             GL.DrawElements(primitive, count, type, 0);
         }
 
-        internal void DrawArrays(RsxState.RsxPrimitive mode, int first, int count)
+        public void VertexBatchDraw(RsxPrimitive mode, int first, int count)
         {
             PrimitiveType primitive = GetPrimitiveType(mode);
 
@@ -449,14 +425,6 @@ namespace PS3Sharp.Renderers.GLBackend
             _gameWindow.SwapBuffers();
         }
 
-        private void ResetTextureSwizzle()
-        {
-            GL.TexParameter(TextureTarget.Texture2D, TextureParameterName.TextureSwizzleA, (int)All.Alpha);
-            GL.TexParameter(TextureTarget.Texture2D, TextureParameterName.TextureSwizzleR, (int)All.Red);
-            GL.TexParameter(TextureTarget.Texture2D, TextureParameterName.TextureSwizzleG, (int)All.Green);
-            GL.TexParameter(TextureTarget.Texture2D, TextureParameterName.TextureSwizzleB, (int)All.Blue);
-        }
-
         private void UploadTextureData<T>(PixelInternalFormat internalFormat, int width, int height, int pitchPixels,
             PixelFormat format, PixelType type, ReadOnlySpan<T> data, bool swapBytes) where T : unmanaged
         {
@@ -482,6 +450,21 @@ namespace PS3Sharp.Renderers.GLBackend
 
             SetPixelStoreParameters(0, 0);
             GL.CompressedTexImage2D(TextureTarget.Texture2D, 0, internalFormat, width, height, 0, data.Length, ref MemoryMarshal.GetReference(data));
+        }
+
+        private void SetPixelStoreParameters(int swapBytes, int unpackRowLength)
+        {
+            if (_state.UnpackSwapBytes != swapBytes)
+            {
+                _state.UnpackSwapBytes = swapBytes;
+                GL.PixelStore(PixelStoreParameter.UnpackSwapBytes, _state.UnpackSwapBytes);
+            }
+
+            if (_state.UnpackRowLength != unpackRowLength)
+            {
+                _state.UnpackRowLength = unpackRowLength;
+                GL.PixelStore(PixelStoreParameter.UnpackRowLength, _state.UnpackRowLength);
+            }
         }
 
         private bool TryBindRegularTexture(int location, RsxTexture texture)

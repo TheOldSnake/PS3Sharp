@@ -1,11 +1,8 @@
-﻿using OpenTK.Graphics.OpenGL4;
-using PS3Sharp.Cell.Ppu.Interpreter;
+﻿using PS3Sharp.Cell.Ppu.Interpreter;
 using PS3Sharp.Common;
 using System.Numerics;
 using System.Runtime.CompilerServices;
-using static PS3Sharp.Cell.Rsx.RsxState;
-using static PS3Sharp.Cell.Rsx.RsxIndexArray;
-using static PS3Sharp.Cell.Rsx.RsxVertexBuffer;
+using static PS3Sharp.Cell.Rsx.RsxConstants;
 
 namespace PS3Sharp.Cell.Rsx
 {
@@ -598,7 +595,7 @@ namespace PS3Sharp.Cell.Rsx
             if (CurrentState.FrameDirty)
             {
                 // This is probably inaccurate
-                GLRenderer.DrawFrame(1280, 720);
+                Renderer.DrawFrame(1280, 720);
                 CurrentState.FrameDirty = false;
             }
 
@@ -693,7 +690,7 @@ namespace PS3Sharp.Cell.Rsx
             bool b = (colorMask & GcmColorMaskB) > 0;
             bool a = (colorMask & GcmColorMaskA) > 0;
 
-            GLRenderer.SetColorMask(r, g, b, a);
+            Renderer.SetColorMask(r, g, b, a);
         }
 
         private void Primitive3DFogColor(Queue<BigEndian<uint>> param)
@@ -757,7 +754,7 @@ namespace PS3Sharp.Cell.Rsx
             uint value = param.Dequeue();
             CurrentState.ScissorX = value & 0xFFFF;
             CurrentState.ScissorWidth = (value >> 16) & 0xFFFF;
-            GLRenderer.SetScissor((int)CurrentState.ScissorX, 720 - (int)(CurrentState.ScissorY + CurrentState.ScissorHeight), (int)CurrentState.ScissorWidth, (int)CurrentState.ScissorHeight);
+            Renderer.SetScissorHorizontal((int)CurrentState.ScissorX, (int)CurrentState.ScissorWidth);
         }
 
         private void ScissorVertical(Queue<BigEndian<uint>> param)
@@ -765,29 +762,21 @@ namespace PS3Sharp.Cell.Rsx
             uint value = param.Dequeue();
             CurrentState.ScissorY = value & 0xFFFF;
             CurrentState.ScissorHeight = (value >> 16) & 0xFFFF;
-            GLRenderer.SetScissor((int)CurrentState.ScissorX, 720 - (int)(CurrentState.ScissorY + CurrentState.ScissorHeight), (int)CurrentState.ScissorWidth, (int)CurrentState.ScissorHeight);
+            Renderer.SetScissorVertical(720 - (int)(CurrentState.ScissorY + CurrentState.ScissorHeight), (int)CurrentState.ScissorHeight);
         }
 
         private void DepthTestEnable(Queue<BigEndian<uint>> param)
         {
             uint value = param.Dequeue();
-            if (value > 0)
-            {
-                CurrentState.DepthTestEnabled = true;
-                GLRenderer.EnabelDepthTest();
-            }
-            else
-            {
-                CurrentState.DepthTestEnabled = false;
-                GLRenderer.DisableDepthTest();
-            }
+            CurrentState.DepthTestEnabled = value != 0;
+            Renderer.SetDepthTest(CurrentState.DepthTestEnabled);
         }
 
         private void DepthFunction(Queue<BigEndian<uint>> param)
         {
-            //They use the same values as opengl -- we can cast directly
+            // TODO: Enum
             uint function = param.Dequeue();
-            GLRenderer.SetDepthFunction((DepthFunction)function);
+            Renderer.SetDepthFunction(function);
         }
 
         private void ShadeModel(Queue<BigEndian<uint>> param)
@@ -801,7 +790,7 @@ namespace PS3Sharp.Cell.Rsx
             //Depth Mask
             uint value = param.Dequeue();
             CurrentState.DepthMask = value > 0;
-            GLRenderer.SetDepthMask(CurrentState.DepthMask);
+            Renderer.SetDepthMask(CurrentState.DepthMask);
         }
 
         private void FrontFace(Queue<BigEndian<uint>> param)
@@ -927,7 +916,7 @@ namespace PS3Sharp.Cell.Rsx
             float b = ((color >> 16) & 0xFF) / 255.0f;
             float a = ((color >> 24) & 0xFF) / 255.0f;
 
-            GLRenderer.SetClearColor(r, g, b, a);
+            Renderer.SetClearColor(r, g, b, a);
         }
 
         private void ClearValueDepth(Queue<BigEndian<uint>> param)
@@ -944,21 +933,21 @@ namespace PS3Sharp.Cell.Rsx
             BindSurfaceA();
 
             uint value = param.Dequeue();
-            if ((value >> 4) > 0)
-            {                 //should & 0xf0
-                GLRenderer.ClearColorBuffer();
+            if (((value >> 4) & 0xF) != 0)
+            {           
+                Renderer.ClearColorBuffer();
             }
 
-            if (((value >> 1) & 1) == 1)
+            if (((value >> 1) & 1) != 0)
             {
-                GLRenderer.ClearStencilBuffer();
+                Renderer.ClearStencilBuffer();
             }
 
-            if ((value & 1) == 1)
+            if ((value & 1) != 0)
             {
-                GLRenderer.SetDepthMask(true);
-                GLRenderer.ClearDepthBuffer();
-                GLRenderer.SetDepthMask(CurrentState.DepthMask);
+                Renderer.SetDepthMask(true);
+                Renderer.ClearDepthBuffer();
+                Renderer.SetDepthMask(CurrentState.DepthMask);
             }
 
             CurrentState.FrameDirty = true;
@@ -1150,15 +1139,7 @@ namespace PS3Sharp.Cell.Rsx
         {
             bool isEnabled = param.Dequeue() != 0;
             CurrentState.BlendingEnabled = isEnabled;
-
-            if (isEnabled)
-            {
-                GLRenderer.EnableBlending();
-            }
-            else
-            {
-                GLRenderer.DisableBlending();
-            }
+            Renderer.SetBlending(CurrentState.BlendingEnabled);
         }
 
         private void BlendFunctionSRC(Queue<BigEndian<uint>> param)
@@ -1168,12 +1149,7 @@ namespace PS3Sharp.Cell.Rsx
             CurrentState.CurrentBlendSrcFactor = (RsxBlendFactor)(value & 0xFFFF);
             CurrentState.CurrentBlendSrcAlphaFactor = (RsxBlendFactor)(value >> 16);
 
-            GLRenderer.SetBlendFactors(
-                CurrentState.CurrentBlendSrcFactor,
-                CurrentState.CurrentBlendDestFactor,
-                CurrentState.CurrentBlendSrcAlphaFactor,
-                CurrentState.CurrentBlendDestAlphaFactor
-            );
+            Renderer.SetBlendSrcFactors(CurrentState.CurrentBlendSrcFactor, CurrentState.CurrentBlendSrcAlphaFactor);
         }
 
         private void BlendFunctionDST(Queue<BigEndian<uint>> param)
@@ -1183,12 +1159,7 @@ namespace PS3Sharp.Cell.Rsx
             CurrentState.CurrentBlendDestFactor = (RsxBlendFactor)(value & 0xFFFF);
             CurrentState.CurrentBlendDestAlphaFactor = (RsxBlendFactor)(value >> 16);
 
-            GLRenderer.SetBlendFactors(
-                CurrentState.CurrentBlendSrcFactor,
-                CurrentState.CurrentBlendDestFactor,
-                CurrentState.CurrentBlendSrcAlphaFactor,
-                CurrentState.CurrentBlendDestAlphaFactor
-            );
+            Renderer.SetBlendDestFactors(CurrentState.CurrentBlendDestFactor, CurrentState.CurrentBlendDestAlphaFactor);
         }
 
         private void BlendColor(Queue<BigEndian<uint>> param)
@@ -1200,7 +1171,7 @@ namespace PS3Sharp.Cell.Rsx
             float b = ((color >> 16) & 0xFF) / 255.0f;
             float a = ((color >> 24) & 0xFF) / 255.0f;
 
-            GLRenderer.SetBlendColor(r, g, b, a);
+            Renderer.SetBlendColor(r, g, b, a);
         }
 
         private void BlendEquation(Queue<BigEndian<uint>> param)
@@ -1209,7 +1180,7 @@ namespace PS3Sharp.Cell.Rsx
             RsxBlendEquation rgb = (RsxBlendEquation)(value & 0xFFFF);
             RsxBlendEquation alpha = (RsxBlendEquation)(value >> 16);
 
-            GLRenderer.SetBlendEquation(rgb, alpha);
+            Renderer.SetBlendEquation(rgb, alpha);
         }
 
         private void ColorLogicOPEnable(Queue<BigEndian<uint>> param)
@@ -1305,11 +1276,11 @@ namespace PS3Sharp.Cell.Rsx
             uint location = (methodRegister - Nv40TclVtxfmt0) >> 2;
 
             uint format = param.Dequeue();
-            VertexFormatType type = (VertexFormatType)(format & 0xF);
+            RsxVertexFormatType type = (RsxVertexFormatType)(format & 0xF);
             uint elements = (format >> 4) & 0xF;
             uint stride = (format >> 8) & 0xFF;
             uint frequency = (format >> 16) & 0xFFFFF;  // todo
-            bool isNormalized = type == VertexFormatType.NormalizedSigned16 || type == VertexFormatType.NormalizedUnsigned8;
+            bool isNormalized = type == RsxVertexFormatType.NormalizedSigned16 || type == RsxVertexFormatType.NormalizedUnsigned8;
 
             CurrentState.VertexBuffers[location].AttribType = type;
             CurrentState.VertexBuffers[location].IsNormalized = isNormalized;
@@ -1340,14 +1311,14 @@ namespace PS3Sharp.Cell.Rsx
             float z = Unsafe.BitCast<uint, float>(param.Dequeue());
             float w = Unsafe.BitCast<uint, float>(param.Dequeue());
 
-            CurrentState.VertexBuffers[location].NumberOfElements = 4; // vec4
-            CurrentState.VertexBuffers[location].AttribType = VertexFormatType.Float32;
-            CurrentState.VertexBuffers[location].IsNormalized = false;
+            //CurrentState.VertexBuffers[location].NumberOfElements = 4; // vec4
+            //CurrentState.VertexBuffers[location].AttribType = RsxVertexFormatType.Float32;
+            //CurrentState.VertexBuffers[location].IsNormalized = false;
 
-            CurrentState.VertexBuffers[location].ImmediateData.Add(x);
-            CurrentState.VertexBuffers[location].ImmediateData.Add(y);
-            CurrentState.VertexBuffers[location].ImmediateData.Add(z);
-            CurrentState.VertexBuffers[location].ImmediateData.Add(w);
+            //CurrentState.VertexBuffers[location].ImmediateData.Add(x);
+            //CurrentState.VertexBuffers[location].ImmediateData.Add(y);
+            //CurrentState.VertexBuffers[location].ImmediateData.Add(z);
+            //CurrentState.VertexBuffers[location].ImmediateData.Add(w);
 
             //Console.WriteLine($"vertex buffer {location} imm: ({x}. {y}, {z}, {w})");
         }
@@ -1360,12 +1331,12 @@ namespace PS3Sharp.Cell.Rsx
             float x = Unsafe.BitCast<uint, float>(param.Dequeue());
             float y = Unsafe.BitCast<uint, float>(param.Dequeue());
 
-            CurrentState.VertexBuffers[location].NumberOfElements = 2; // vec2
-            CurrentState.VertexBuffers[location].AttribType = VertexFormatType.Float32;       
-            CurrentState.VertexBuffers[location].IsNormalized = false;
+            //CurrentState.VertexBuffers[location].NumberOfElements = 2; // vec2
+            //CurrentState.VertexBuffers[location].AttribType = RsxVertexFormatType.Float32;       
+            //CurrentState.VertexBuffers[location].IsNormalized = false;
 
-            CurrentState.VertexBuffers[location].ImmediateData.Add(x);
-            CurrentState.VertexBuffers[location].ImmediateData.Add(y);
+            //CurrentState.VertexBuffers[location].ImmediateData.Add(x);
+            //CurrentState.VertexBuffers[location].ImmediateData.Add(y);
         }
 
         private void IndexBatchOffset(Queue<BigEndian<uint>> param)
@@ -1374,7 +1345,7 @@ namespace PS3Sharp.Cell.Rsx
             uint loc_type = param.Dequeue();
 
             uint loc = loc_type & 0xF;
-            IndexArrayType type = (IndexArrayType)(loc_type >> 4);
+            RsxIndexArrayType type = (RsxIndexArrayType)(loc_type >> 4);
 
             CurrentState.IndexArray.BufferAddress = OffsetToAddress(offset, loc);
             CurrentState.IndexArray.Type = type;
@@ -1418,7 +1389,7 @@ namespace PS3Sharp.Cell.Rsx
             }
 
             uint maxIndex = CurrentState.IndexArray.MaxElement;
-            ReadOnlySpan<byte> data = CurrentState.IndexArray.Data;
+            ReadOnlySpan<byte> indices = CurrentState.IndexArray.Data;
 
             // Set up vertex array and draw
             // we don't know the total vertices in the vertex buffer,
@@ -1426,11 +1397,8 @@ namespace PS3Sharp.Cell.Rsx
             uint vertexCount = maxIndex + 1;
             SetupRenderer(vertexCount);
 
-            // Send raw bytes anyways, the type is an argument of the draw call
-            GLRenderer.SetIndexList(data);
-
             // Draw
-            GLRenderer.DrawElements(CurrentState.BeginMode, CurrentState.IndexArray.ElementCount, CurrentState.IndexArray.Type);
+            Renderer.IndexBatchDraw(CurrentState.BeginMode, CurrentState.IndexArray.ElementCount, CurrentState.IndexArray.Type, indices);
             CurrentState.FrameDirty = true;
 
             //Console.WriteLine($"RSX NV40TCL_VB_INDEX_BATCH_DRAW count = {indicesTotalCount}");
@@ -1438,11 +1406,10 @@ namespace PS3Sharp.Cell.Rsx
 
         private void VertexBatchDraw(Queue<BigEndian<uint>> param)
         {
-            // Draw Array
-
             int count = param.Count;
 
             //Console.WriteLine($"[RSX] Draw arrays command count = {count}");
+            RsxPrimitive mode = CurrentState.BeginMode;
 
             for (int i = 0; i < count; i++)
             {
@@ -1450,29 +1417,10 @@ namespace PS3Sharp.Cell.Rsx
                 uint start = drawCall & 0xFFFFFF;
                 uint vertexCount = (drawCall >> 24) + 1;
                 SetupRenderer(vertexCount, start);
-                DrawArrays(vertexCount, 0);
-
-                //Console.WriteLine($"[RSX] Draw arrays command {i}, vcount = {vertexCount}, start = {start} type = {type}");
+                Renderer.VertexBatchDraw(mode, 0, (int)vertexCount);
             }
 
             CurrentState.FrameDirty = true;
-
-            //// this code assumes that the draw commands are sequential,
-            //// which might not be true
-
-            //uint firstDrawCall = param.Dequeue();
-            //uint start = firstDrawCall & 0xFFFFFF;
-            //uint vertexCount = (firstDrawCall >> 24) + 1;
-
-            ////Get the total vertex count
-            //while (param.Count > 0) {
-            //    vertexCount += ((uint)param.Dequeue()) >> 24;
-            //}
-
-            ////Console.WriteLine($"RSX NV40TCL_VB_VERTEX_BATCH vertexCount = {vertexCount} start = {start}");
-
-            //SetupRenderer(vertexCount, start);     
-            //DrawArrays(vertexCount, start);      
         }
     }
 }

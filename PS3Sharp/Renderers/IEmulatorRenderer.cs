@@ -1,10 +1,12 @@
 ﻿using PS3Sharp.Cell.Rsx;
+using System.Numerics;
+using static PS3Sharp.Cell.Rsx.RsxConstants;
 
 namespace PS3Sharp.Renderers
 {
     internal interface IEmulatorRenderer
     {
-        // TODO: Abstract renderer API
+        // WIP: Abstract renderer API
         internal enum ProgramUseResult
         {
             NotFound,
@@ -31,6 +33,48 @@ namespace PS3Sharp.Renderers
         internal bool TryBindTexture(int location, RsxTexture texture);
 
         internal bool AddressIsSurface(uint address);
+
+        internal bool SetVertexConstants(ReadOnlySpan<float> values);
+
+        internal bool SetFragmentConstant(uint address, Vector4 value);
+
+        internal void ClearColorBuffer();
+
+        internal void ClearDepthBuffer();
+
+        internal void ClearStencilBuffer();
+
+        internal void SetClearColor(float r, float g, float b, float a);
+
+        internal void SetBlendColor(float r, float g, float b, float a);
+
+        internal void SetColorMask(bool r, bool g, bool b, bool a);
+
+        internal void SetVertexBufferEnabled(int index, bool enabled);
+
+        internal void SetBlending(bool enabled);
+
+        internal void SetBlendEquation(RsxBlendEquation rgb, RsxBlendEquation alpha);
+
+        internal void SetBlendSrcFactors(RsxBlendFactor srcFactor, RsxBlendFactor srcAlphaFactor);
+
+        internal void SetBlendDestFactors(RsxBlendFactor destFactor, RsxBlendFactor destAlphaFactor);
+
+        internal void SetDepthFunction(uint function);
+
+        internal void SetDepthTest(bool enabled);
+
+        internal void SetDepthMask(bool mask);
+
+        internal void SetScissorHorizontal(int x, int width);
+
+        internal void SetScissorVertical(int y, int height);
+
+        internal void SetDrawingSurface(uint address);
+
+        internal void IndexBatchDraw(RsxPrimitive mode, int count, RsxIndexArrayType indexArrayType, ReadOnlySpan<byte> indices);
+
+        internal void VertexBatchDraw(RsxPrimitive mode, int first, int count);
 
         internal void DrawFrame(int width, int height);
     }

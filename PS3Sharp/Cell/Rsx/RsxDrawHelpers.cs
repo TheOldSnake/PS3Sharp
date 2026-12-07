@@ -1,5 +1,4 @@
 using System.Numerics;
-using static PS3Sharp.Cell.Rsx.RsxState;
 using static PS3Sharp.Renderers.IEmulatorRenderer;
 
 namespace PS3Sharp.Cell.Rsx
@@ -10,7 +9,7 @@ namespace PS3Sharp.Cell.Rsx
         {
             // Bind Surface A
             uint surface_a_address = OffsetToAddress(CurrentState.SurfaceAOffset, CurrentState.SurfaceALocation & 1);
-            GLRenderer.SetDrawingSurface(surface_a_address);
+            Renderer.SetDrawingSurface(surface_a_address);
         }
 
         internal void SetupRenderer(uint vertexCount, uint startOffset = 0)
@@ -19,12 +18,12 @@ namespace PS3Sharp.Cell.Rsx
 
             SetupShaders();
             SetVertexData(vertexCount, startOffset);
-            UploadConstants();
+            SetVertexConstants();
 
-            //UploadViewportTransforms(); // todo
+            //SetViewportTransforms(); // todo
 
-            UploadUniforms();
-            UploadTextures();
+            SetFragmentConstants();
+            SetTextures();
         }
 
         internal void SetupRendererImmediateMode()
@@ -33,12 +32,12 @@ namespace PS3Sharp.Cell.Rsx
             BindSurfaceA();
 
             SetupShaders();
-            UploadConstants();
+            SetVertexConstants();
 
-            //UploadViewportTransforms(); // todo
+            //SetViewportTransforms(); // todo
 
-            UploadUniforms();
-            UploadTextures();
+            SetFragmentConstants();
+            SetTextures();
         }
 
         // Temporary
@@ -66,7 +65,7 @@ namespace PS3Sharp.Cell.Rsx
             });
 
             // Try to switch to this program
-            ProgramUseResult result = GLRenderer.TryUseProgram(vertexChecksum, fragmentChecksum);
+            ProgramUseResult result = Renderer.TryUseProgram(vertexChecksum, fragmentChecksum);
 
             if (result == ProgramUseResult.AlreadyActive)
             {
@@ -82,68 +81,65 @@ namespace PS3Sharp.Cell.Rsx
 
             // Program not found
             // Query the status of both shaders
-            (bool isVertexShaderCompiled, bool isFragmentShaderCompiled) = GLRenderer.AreShadersCompiled(vertexChecksum, fragmentChecksum);
+            (bool isVertexShaderCompiled, bool isFragmentShaderCompiled) = Renderer.AreShadersCompiled(vertexChecksum, fragmentChecksum);
 
             if (!isVertexShaderCompiled)
             {
                 string vertexSource = _vertexShaderGenerator.GenerateVertexShader();
-                GLRenderer.CreateVertexProgram(vertexChecksum, vertexSource);
+                Renderer.CreateVertexProgram(vertexChecksum, vertexSource);
             }
 
             if (!isFragmentShaderCompiled)
             {
                 string fragmentSource = _fragmentShaderGenerator.GenerateFragmentShader();
-                GLRenderer.CreateFragmentProgram(fragmentChecksum, fragmentSource);
+                Renderer.CreateFragmentProgram(fragmentChecksum, fragmentSource);
             }
 
-            GLRenderer.CreateProgram(vertexChecksum, fragmentChecksum, useProgram: true);
+            Renderer.CreateProgram(vertexChecksum, fragmentChecksum, useProgram: true);
         }
 
-        internal void UploadConstants()
+        internal void SetVertexConstants()
         {
             if (CurrentState.ConstantsDirty || CurrentState.ShaderProgramHasChanged)
             {
-                GLRenderer.UploadConstant(CurrentState.Constants);
+                Renderer.SetVertexConstants(CurrentState.Constants);
                 CurrentState.ConstantsDirty = false;
             }
         }
 
-        internal void UploadUniforms()
+        internal void SetFragmentConstants()
         {
-            // Upload uniforms
-
-            // uniforms needs to be uploaded again if new shaders use them,
+            // Uniforms/Constants needs to be uploaded again if new shaders use them,
             // we cannot assume that the game will always re upload them via NV308A_COLOR
 
-            foreach (KeyValuePair<uint, Vector4> uniform_pair in CurrentState.AllUniforms)
+            foreach (KeyValuePair<uint, Vector4> uniform in CurrentState.AllUniforms)
             {
-                uint address = uniform_pair.Key;
+                uint address = uniform.Key;
                 if (_fragmentShaderGenerator.IsUniformInUse(address))
                 {
-                    Vector4 value = uniform_pair.Value;
-                    string name = _fragmentShaderGenerator.AddressToUniform(address);
-                    GLRenderer.UploadUniform4(name, value);
+                    Vector4 value = uniform.Value;
+                    Renderer.SetFragmentConstant(address, value);
                 }
             }
         }
 
-        internal void UploadViewportTransforms()
+        internal void SetViewportTransforms()
         {
             if (CurrentState.SurfaceClipDirty)
             {
-                GLRenderer.UploadUniform2I("surface_clip", CurrentState.SurfaceClip);
+                // TODO
                 CurrentState.SurfaceClipDirty = false;
             }
 
             if (CurrentState.ViewPortOffsetDirty)
             {
-                GLRenderer.UploadUniform3("viewport_offset", CurrentState.ViewPortOffset.AsVector3());
+                // TODO
                 CurrentState.ViewPortOffsetDirty = false;
             }
 
             if (CurrentState.ViewPortScaleDirty)
             {
-                GLRenderer.UploadUniform3("viewport_scale", CurrentState.ViewPortScale.AsVector3());
+                // TODO
                 CurrentState.ViewPortScaleDirty = false;
             }
         }
@@ -167,11 +163,11 @@ namespace PS3Sharp.Cell.Rsx
                 // Check normal vertex binding 
                 if (vertexBuffer.IsEnabled && vertexBuffer.NumberOfElements > 0)
                 {
-                    GLRenderer.EnableAttrib(location);
+                    Renderer.SetVertexBufferEnabled(location, true);
 
-                    if (!GLRenderer.TryBindVertexBuffer(location, vertexBuffer))
+                    if (!Renderer.TryBindVertexBuffer(location, vertexBuffer))
                     {
-                        GLRenderer.CreateVertexBuffer(location, vertexBuffer);
+                        Renderer.CreateVertexBuffer(location, vertexBuffer);
                     }
                 }
                 else
@@ -186,16 +182,42 @@ namespace PS3Sharp.Cell.Rsx
                     }
                     else
                     {
-                        GLRenderer.DisableAttrib(location);
+                        Renderer.SetVertexBufferEnabled(location, false);
                     }
                 }
             }
         }
 
-        internal void DrawArrays(uint vertexCount, uint first)
+        internal void SetTextures()
         {
-            RsxPrimitive mode = CurrentState.BeginMode;
-            GLRenderer.DrawArrays(mode, (int)first, (int)vertexCount);
+            // Fetch the data and compute hashes in parallel
+            Parallel.For(0, CurrentState.Textures.Length, location =>
+            {
+                RsxTexture texture = CurrentState.Textures[location];
+
+                // Ignore disabled textures as well as render surfaces
+                if (!texture.IsEnabled || texture.IsSurface)
+                {
+                    return;
+                }
+
+                texture.FetchTextureData(_memoryManager);
+            });
+
+            for (int location = 0; location < CurrentState.Textures.Length; location++)
+            {
+                RsxTexture texture = CurrentState.Textures[location];
+
+                if (!texture.IsEnabled)
+                {
+                    continue;
+                }
+
+                if (!Renderer.TryBindTexture(location, texture))
+                {
+                    Renderer.CreateTexture(location, texture);
+                }
+            }
         }
 
         internal void SetVertexDataImmediate(int location, RsxVertexBuffer vertexBuffer, uint vertexCount)
@@ -230,39 +252,6 @@ namespace PS3Sharp.Cell.Rsx
             //GLRenderer.BindBuffer(handle);
             //GLRenderer.SetVertexAttrib(location, (int)vertexBuffer.NumberOfElements, vertexBuffer.AttribType, vertexBuffer.IsNormalized);
             //GLRenderer.UploadBuffer<float>(immFinal);
-        }
-
-        internal void UploadTextures()
-        {
-            // Fetch the data and compute hashes in parallel 
-
-            Parallel.For(0, CurrentState.Textures.Length, location =>
-            {
-                RsxTexture texture = CurrentState.Textures[location];
-
-                // Ignore disabled textures as well as render surfaces
-                if (!texture.IsEnabled || texture.IsSurface)
-                {
-                    return;
-                }
-
-                texture.FetchTextureData(_memoryManager);
-            });
-
-            for (int location = 0; location < CurrentState.Textures.Length; location++)
-            {
-                RsxTexture texture = CurrentState.Textures[location];
-
-                if (!texture.IsEnabled)
-                {
-                    continue;
-                }
-
-                if (!GLRenderer.TryBindTexture(location, texture))
-                {
-                    GLRenderer.CreateTexture(location, texture);
-                }
-            }
         }
     }
 }

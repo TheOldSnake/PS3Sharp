@@ -2,7 +2,7 @@ using PS3Sharp.Common;
 using PS3Sharp.GuestMemory;
 using PS3Sharp.OS;
 using PS3Sharp.OS.Modules;
-using PS3Sharp.Renderers.GLBackend;
+using PS3Sharp.Renderers;
 using System.Collections.Concurrent;
 using System.Diagnostics;
 using System.Runtime.CompilerServices;
@@ -74,7 +74,7 @@ namespace PS3Sharp.Cell.Rsx
         private readonly Stack<uint> _callStack = new();
         private ulong _lastVblank;
 
-        private GLRenderer GLRenderer => _window.GLRenderer!;
+        private IEmulatorRenderer Renderer => _window.GLRenderer!;
         private bool ShouldExit => _threadManager.GlobalCancellationSource.IsCancellationRequested || LocalCancellationToken.IsCancellationRequested;
 
         internal CancellationTokenSource LocalCancellationToken { get; } = new();
@@ -350,7 +350,7 @@ namespace PS3Sharp.Cell.Rsx
 
         internal bool AddressIsSurface(uint address)
         {
-            return GLRenderer.AddressIsSurface(address);
+            return Renderer.AddressIsSurface(address);
         }
 
         private void RunRsx()

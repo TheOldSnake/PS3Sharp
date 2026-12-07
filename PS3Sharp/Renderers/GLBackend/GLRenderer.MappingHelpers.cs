@@ -1,10 +1,6 @@
 ﻿using OpenTK.Graphics.OpenGL4;
 using PS3Sharp.Cell.Rsx;
-using static PS3Sharp.Cell.Rsx.RealitySynthesizer;
-using static PS3Sharp.Cell.Rsx.RsxIndexArray;
-using static PS3Sharp.Cell.Rsx.RsxState;
-using static PS3Sharp.Cell.Rsx.RsxVertexBuffer;
-
+using static PS3Sharp.Cell.Rsx.RsxConstants;
 namespace PS3Sharp.Renderers.GLBackend
 {
     internal sealed partial class GLRenderer
@@ -13,12 +9,12 @@ namespace PS3Sharp.Renderers.GLBackend
         private static ReadOnlySpan<int> GLSwizzleTable => [(int)All.Alpha, (int)All.Red, (int)All.Green, (int)All.Blue];
 
         // Draw primitive helpers
-        private static DrawElementsType GetDrawElementsType(IndexArrayType indexArrayType)
+        private static DrawElementsType GetDrawElementsType(RsxIndexArrayType indexArrayType)
         {
             return indexArrayType switch
             {
-                IndexArrayType.IndexArrayI32 => DrawElementsType.UnsignedInt,
-                IndexArrayType.IndexArrayI16 => DrawElementsType.UnsignedShort,
+                RsxIndexArrayType.IndexArrayI32 => DrawElementsType.UnsignedInt,
+                RsxIndexArrayType.IndexArrayI16 => DrawElementsType.UnsignedShort,
                 _ => throw new InvalidOperationException($"Unexpected index array type: {indexArrayType}"),
             };
         }
@@ -44,15 +40,15 @@ namespace PS3Sharp.Renderers.GLBackend
         {
             return vertexBuffer.AttribType switch
             {
-                VertexFormatType.NormalizedSigned16  => VertexAttribPointerType.Short,
-                VertexFormatType.Float32             => VertexAttribPointerType.Float,
-                VertexFormatType.Float16             => VertexAttribPointerType.HalfFloat,
-                VertexFormatType.NormalizedUnsigned8 => VertexAttribPointerType.UnsignedByte,
-                VertexFormatType.Signed16            => VertexAttribPointerType.Short,
-                VertexFormatType.Unsigned8           => VertexAttribPointerType.UnsignedByte,
-                VertexFormatType.Compressed32        => VertexAttribPointerType.UnsignedInt10F11F11FRev,
+                RsxVertexFormatType.NormalizedSigned16  => VertexAttribPointerType.Short,
+                RsxVertexFormatType.Float32             => VertexAttribPointerType.Float,
+                RsxVertexFormatType.Float16             => VertexAttribPointerType.HalfFloat,
+                RsxVertexFormatType.NormalizedUnsigned8 => VertexAttribPointerType.UnsignedByte,
+                RsxVertexFormatType.Signed16            => VertexAttribPointerType.Short,
+                RsxVertexFormatType.Unsigned8           => VertexAttribPointerType.UnsignedByte,
+                RsxVertexFormatType.Compressed32        => VertexAttribPointerType.UnsignedInt10F11F11FRev,
 
-                VertexFormatType.Undefined           => throw new InvalidDataException($"Undefined vertex attribute type"),
+                RsxVertexFormatType.Undefined           => throw new InvalidDataException($"Undefined vertex attribute type"),
 
                 _ => throw new NotImplementedException($"Unknown vertex attribute type: {vertexBuffer.AttribType}")
             };
@@ -195,7 +191,7 @@ namespace PS3Sharp.Renderers.GLBackend
             };
         }
 
-        private static BlendingFactorDest GetDstBlendFactors(RsxBlendFactor factor)
+        private static BlendingFactorDest GetDestBlendFactors(RsxBlendFactor factor)
         {
             return factor switch
             {

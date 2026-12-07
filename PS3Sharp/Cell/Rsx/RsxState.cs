@@ -1,5 +1,6 @@
 using PS3Sharp.GuestMemory;
 using System.Numerics;
+using static PS3Sharp.Cell.Rsx.RsxConstants;
 
 namespace PS3Sharp.Cell.Rsx
 {
@@ -49,54 +50,6 @@ namespace PS3Sharp.Cell.Rsx
         internal uint SurfaceAOffset;
         internal uint SurfaceALocation;
         internal bool FrameDirty { get; set; }
-
-        internal enum RsxPrimitive : int
-        {
-            Points = 1,
-            Lines = 2,
-            LineLoop = 3,
-            LineStrip = 4,
-            Triangles = 5,
-            TriangleStrip = 6,
-            TriangleFan = 7,
-            Quads = 8,
-            QuadStrip = 9,
-            Polygon = 10
-        }
-
-        internal enum RsxBlendFactor : int
-        {
-            Zero = 0x00000000,
-            One = 0x00000001,
-
-            SrcColor = 0x00000300,
-            OneMinusSrcColor = 0x00000301,
-            SrcAlpha = 0x00000302,
-            OneMinusSrcAlpha = 0x00000303,
-
-            DstAlpha = 0x00000304,
-            OneMinusDstAlpha = 0x00000305,
-            DstColor = 0x00000306,
-            OneMinusDstColor = 0x00000307,
-            SrcAlphaSaturate = 0x00000308,
-
-            ConstantColor = 0x00008001,
-            OneMinusConstantColor = 0x00008002,
-            ConstantAlpha = 0x00008003,
-            OneMinusConstantAlpha = 0x00008004,
-        }
-
-        internal enum RsxBlendEquation : int
-        {
-            Add = 0x00008006,
-            Min = 0x00008007,
-            Max = 0x00008008,
-            Subtract = 0x0000800A,
-            ReverseSubtract = 0x0000800B,
-            ReverseSubtractSigned = 0x0000F005,
-            AddSigned = 0x0000F006,
-            ReverseAddSigned = 0x0000F007,
-        }
 
         internal RsxState(MemoryManager memoryManager)
         {

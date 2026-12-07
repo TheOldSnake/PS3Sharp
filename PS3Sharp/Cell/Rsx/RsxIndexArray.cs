@@ -1,17 +1,12 @@
 using PS3Sharp.Common;
 using PS3Sharp.GuestMemory;
 using System.Runtime.CompilerServices;
+using static PS3Sharp.Cell.Rsx.RsxConstants;
 
 namespace PS3Sharp.Cell.Rsx
 {
     internal sealed class RsxIndexArray
     {
-        internal enum IndexArrayType : int
-        {
-            IndexArrayI32 = 0,
-            IndexArrayI16 = 1
-        }
-
         private readonly MemoryManager _memoryManager;
 
         // Data buffer
@@ -19,7 +14,7 @@ namespace PS3Sharp.Cell.Rsx
         private int _lastSize;
 
         internal uint BufferAddress { get; set; }                 // Index list address
-        internal IndexArrayType Type { get; set; }                // Index list element type
+        internal RsxIndexArrayType Type { get; set; }                // Index list element type
         internal int ElementCount { get; private set; }           // Current element count
         internal uint MaxElement { get; private set; }            // Max element
 
@@ -77,8 +72,8 @@ namespace PS3Sharp.Cell.Rsx
         {
             return Type switch
             {
-                IndexArrayType.IndexArrayI32 => 4,
-                IndexArrayType.IndexArrayI16 => 2,
+                RsxIndexArrayType.IndexArrayI32 => 4,
+                RsxIndexArrayType.IndexArrayI16 => 2,
                 _ => throw new InvalidOperationException($"Invalid IndexArrayType: {Type}"),
             };
         }
@@ -87,8 +82,8 @@ namespace PS3Sharp.Cell.Rsx
         {
             return Type switch
             {
-                IndexArrayType.IndexArrayI32 => _memoryManager.Read<BigEndian<uint>>(address),
-                IndexArrayType.IndexArrayI16 => _memoryManager.Read<BigEndian<ushort>>(address),
+                RsxIndexArrayType.IndexArrayI32 => _memoryManager.Read<BigEndian<uint>>(address),
+                RsxIndexArrayType.IndexArrayI16 => _memoryManager.Read<BigEndian<ushort>>(address),
                 _ => throw new InvalidOperationException($"Invalid IndexArrayType: {Type}"),
             };
         }

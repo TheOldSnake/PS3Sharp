@@ -6,6 +6,7 @@ using PS3Sharp.GuestMemory;
 using static PS3Sharp.Cell.Arguments;
 using static PS3Sharp.Cell.ErrorCode;
 using static PS3Sharp.Cell.Rsx.RealitySynthesizer;
+using static PS3Sharp.Cell.Rsx.RsxConstants;
 
 namespace PS3Sharp.OS.Modules
 {
