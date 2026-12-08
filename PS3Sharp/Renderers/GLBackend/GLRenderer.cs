@@ -314,22 +314,30 @@ namespace PS3Sharp.Renderers.GLBackend
 
             if (useProgram)
             {
+                // Update state
+                GL.UseProgram(programHandle);
                 _state.CurrentProgramHandle = programHandle;
                 _state.CurrentVertexShaderHandle = vertexHandle;
                 _state.CurrentFragmentShaderHandle = fragmentHandle;
-                GL.UseProgram(_state.CurrentProgramHandle);
             }
         }
 
-        public ProgramUseResult TryUseProgram(ulong vertexChecksum, ulong fragmentChecksum)
+        public ResourceBindResult TryUseProgram(ulong vertexChecksum, ulong fragmentChecksum)
         {
-            if (_cache.TryGetProgram((vertexChecksum, fragmentChecksum), out int handle))
+            if (!_cache.TryGetProgram((vertexChecksum, fragmentChecksum), out int programHandle))
             {
-                bool isDifferentProgram = SwitchProgram(handle);
-                return isDifferentProgram ? ProgramUseResult.Switched : ProgramUseResult.AlreadyActive;
+                return ResourceBindResult.NotFound;
             }
 
-            return ProgramUseResult.NotFound;
+            if (_state.CurrentProgramHandle == programHandle)
+            {
+                return ResourceBindResult.AlreadyBound;
+            }
+
+            GL.UseProgram(programHandle);
+            _state.CurrentProgramHandle = programHandle;
+
+            return ResourceBindResult.Switched;
         }
 
         public (bool isVertexShaderCompiled, bool isFragmentShaderCompiled) AreShadersCompiled(ulong vertexChecksum, ulong fragmentChecksum)
@@ -341,28 +349,36 @@ namespace PS3Sharp.Renderers.GLBackend
         {
             // Data is ready in the scratch buffer
             ReadOnlySpan<byte> vertexData = vertexBuffer.Data;
-            int handle = GL.GenBuffer();
-            GL.BindBuffer(BufferTarget.ArrayBuffer, handle);
+            int vertexBufferHandle = GL.GenBuffer();
+            GL.BindBuffer(BufferTarget.ArrayBuffer, vertexBufferHandle);
 
             SetVertexAttributes(location, vertexBuffer);
             GL.BufferData(BufferTarget.ArrayBuffer, vertexData.Length, ref MemoryMarshal.GetReference(vertexData), BufferUsageHint.StreamDraw);
 
             // Add a cache entry
-            _cache.AddVertexBuffer(vertexBuffer.CacheKey, handle);
+            _cache.AddVertexBuffer(vertexBuffer.CacheKey, vertexBufferHandle);
+
+            // Update state
+            _state.CurrentVertexBuffers[location] = vertexBufferHandle;
         }
 
-        public bool TryBindVertexBuffer(int location, RsxVertexBuffer vertexBuffer)
+        public ResourceBindResult TryBindVertexBuffer(int location, RsxVertexBuffer vertexBuffer)
         {
-            if (_cache.TryGetVertexBuffer(vertexBuffer.CacheKey, out int handle))
+            if (!_cache.TryGetVertexBuffer(vertexBuffer.CacheKey, out int vertexBufferHandle))
             {
-                // we should add a check, this handle might be already bound
-                GL.BindBuffer(BufferTarget.ArrayBuffer, handle);
-                SetVertexAttributes(location, vertexBuffer);
-
-                return true;
+                return ResourceBindResult.NotFound;
             }
 
-            return false;
+            if (_state.CurrentVertexBuffers[location] == vertexBufferHandle)
+            {
+                return ResourceBindResult.AlreadyBound;
+            }
+
+            GL.BindBuffer(BufferTarget.ArrayBuffer, vertexBufferHandle);
+            SetVertexAttributes(location, vertexBuffer);
+            _state.CurrentVertexBuffers[location] = vertexBufferHandle;
+
+            return ResourceBindResult.Switched;
         }
 
         public void CreateTexture(int location, RsxTexture texture)
@@ -370,8 +386,8 @@ namespace PS3Sharp.Renderers.GLBackend
             ReadOnlySpan<byte> data = texture.Data;
 
             // Create GL texture and bind it
-            int handle = GL.GenTexture(); 
-            BindTexture(location, handle, flip: 0);
+            int textureHandle = GL.GenTexture(); 
+            BindTexture(location, textureHandle, flip: 0);
 
             int width = (int)texture.Width;
             int height = (int)texture.Height;
@@ -404,10 +420,13 @@ namespace PS3Sharp.Renderers.GLBackend
             GL.GenerateMipmap(GenerateMipmapTarget.Texture2D);
 
             // Add the texture to the cache
-            _cache.AddTexture(texture.CacheKey, handle);
+            _cache.AddTexture(texture.CacheKey, textureHandle);
+
+            // Update state
+            _state.CurrentTextures[location] = textureHandle;
         }
         
-        public bool TryBindTexture(int location, RsxTexture texture)
+        public ResourceBindResult TryBindTexture(int location, RsxTexture texture)
         {
             return texture.IsSurface ? TryBindSurface(location, texture) : TryBindRegularTexture(location, texture);
         }
@@ -467,26 +486,42 @@ namespace PS3Sharp.Renderers.GLBackend
             }
         }
 
-        private bool TryBindRegularTexture(int location, RsxTexture texture)
+        private ResourceBindResult TryBindRegularTexture(int location, RsxTexture texture)
         {
-            if (_cache.TryGetTexture(texture.CacheKey, out int glTexHandle))
+            if (!_cache.TryGetTexture(texture.CacheKey, out int textureHandle))
             {
-                BindTexture(location, glTexHandle, flip: 0);
-                return true;
+                return ResourceBindResult.NotFound;
             }
 
-            return false;
+            if (_state.CurrentTextures[location] == textureHandle)
+            {
+                return ResourceBindResult.AlreadyBound;
+            }
+
+            BindTexture(location, textureHandle, flip: 0);
+            _state.CurrentTextures[location] = textureHandle;
+
+            return ResourceBindResult.Switched;
         }
 
-        private bool TryBindSurface(int location, RsxTexture texture)
+        private ResourceBindResult TryBindSurface(int location, RsxTexture texture)
         {
-            if (_cache.TryGetSurface(texture.Address, out Surface surface))
+            if (!_cache.TryGetSurface(texture.Address, out Surface surface))
             {
-                BindTexture(location, surface.TextureHandle, flip: 1);
-                return true;
+                return ResourceBindResult.NotFound;
             }
 
-            return false;
+            int textureHandle = surface.TextureHandle;
+
+            if (_state.CurrentTextures[location] == textureHandle)
+            {
+                return ResourceBindResult.AlreadyBound;
+            }
+
+            BindTexture(location, textureHandle, flip: 1);
+            _state.CurrentTextures[location] = textureHandle;
+
+            return ResourceBindResult.Switched;
         }
 
         private void CreateGLObjects()
@@ -665,18 +700,6 @@ namespace PS3Sharp.Renderers.GLBackend
             {
                 throw new Exception($"Error occurred whilst linking Program({program})");
             }
-        }
-
-        private bool SwitchProgram(int handle)
-        {
-            if (_state.CurrentProgramHandle != handle)
-            {
-                _state.CurrentProgramHandle = handle;
-                GL.UseProgram(_state.CurrentProgramHandle);
-                return true;
-            }
-
-            return false;
         }
 
         public void Dispose()

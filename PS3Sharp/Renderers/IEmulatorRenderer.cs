@@ -7,10 +7,10 @@ namespace PS3Sharp.Renderers
     internal interface IEmulatorRenderer
     {
         // WIP: Abstract renderer API
-        internal enum ProgramUseResult
+        internal enum ResourceBindResult
         {
             NotFound,
-            AlreadyActive,
+            AlreadyBound,
             Switched
         }
 
@@ -20,17 +20,17 @@ namespace PS3Sharp.Renderers
 
         internal void CreateProgram(ulong vertexChecksum, ulong fragmentChecksum, bool useProgram);
 
-        internal ProgramUseResult TryUseProgram(ulong vertexChecksum, ulong fragmentChecksum);
+        internal ResourceBindResult TryUseProgram(ulong vertexChecksum, ulong fragmentChecksum);
 
         internal (bool isVertexShaderCompiled, bool isFragmentShaderCompiled) AreShadersCompiled(ulong vertexChecksum, ulong fragmentChecksum);
 
         internal void CreateVertexBuffer(int location, RsxVertexBuffer vertexBuffer);
 
-        internal bool TryBindVertexBuffer(int location, RsxVertexBuffer vertexBuffer);
+        internal ResourceBindResult TryBindVertexBuffer(int location, RsxVertexBuffer vertexBuffer);
 
         internal void CreateTexture(int location, RsxTexture texture);
 
-        internal bool TryBindTexture(int location, RsxTexture texture);
+        internal ResourceBindResult TryBindTexture(int location, RsxTexture texture);
 
         internal bool AddressIsSurface(uint address);
 

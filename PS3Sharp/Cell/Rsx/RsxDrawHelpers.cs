@@ -65,16 +65,16 @@ namespace PS3Sharp.Cell.Rsx
             });
 
             // Try to switch to this program
-            ProgramUseResult result = Renderer.TryUseProgram(vertexChecksum, fragmentChecksum);
+            ResourceBindResult result = Renderer.TryUseProgram(vertexChecksum, fragmentChecksum);
 
-            if (result == ProgramUseResult.AlreadyActive)
+            if (result == ResourceBindResult.AlreadyBound)
             {
                 return;
             }
 
             CurrentState.ShaderProgramHasChanged = true;
 
-            if (result == ProgramUseResult.Switched)
+            if (result == ResourceBindResult.Switched)
             {
                 return;
             }
@@ -165,7 +165,7 @@ namespace PS3Sharp.Cell.Rsx
                 {
                     Renderer.SetVertexBufferEnabled(location, true);
 
-                    if (!Renderer.TryBindVertexBuffer(location, vertexBuffer))
+                    if (Renderer.TryBindVertexBuffer(location, vertexBuffer) == ResourceBindResult.NotFound)
                     {
                         Renderer.CreateVertexBuffer(location, vertexBuffer);
                     }
@@ -213,7 +213,7 @@ namespace PS3Sharp.Cell.Rsx
                     continue;
                 }
 
-                if (!Renderer.TryBindTexture(location, texture))
+                if (Renderer.TryBindTexture(location, texture) == ResourceBindResult.NotFound)
                 {
                     Renderer.CreateTexture(location, texture);
                 }
