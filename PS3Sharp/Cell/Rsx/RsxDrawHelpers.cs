@@ -67,14 +67,11 @@ namespace PS3Sharp.Cell.Rsx
             // Try to switch to this program
             ResourceBindResult result = Renderer.TryUseProgram(vertexChecksum, fragmentChecksum);
 
-            if (result == ResourceBindResult.AlreadyBound)
-            {
-                return;
-            }
+            // Update state
+            CurrentState.ShaderProgramHasChanged = result != ResourceBindResult.AlreadyBound;
 
-            CurrentState.ShaderProgramHasChanged = true;
-
-            if (result == ResourceBindResult.Switched)
+            // Return if found
+            if (result != ResourceBindResult.NotFound)
             {
                 return;
             }
