@@ -21,10 +21,10 @@ namespace PS3Sharp.Renderers.GLBackend
         internal int CurrentFragmentShaderHandle { get; set; }
 
         // Current bound vertex buffers / textures / surfaces
-        private InlineArray16<int> _CurrentVertexBuffers;
-        private InlineArray16<int> _CurrentTextures;
-        internal Span<int> CurrentVertexBuffers => _CurrentVertexBuffers;
-        internal Span<int> CurrentTextures => _CurrentTextures;
+        private InlineArray16<int> _currentVertexBuffers;
+        private InlineArray16<int> _currentTextures;
+        internal Span<int> CurrentVertexBuffers => _currentVertexBuffers;
+        internal Span<int> CurrentTextures => _currentTextures;
 
         // Clear/Blend colors and mask
         private InlineArray4<bool> _colorMask;
