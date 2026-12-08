@@ -39,10 +39,10 @@ namespace PS3Sharp.Renderers.GLBackend
         internal BlendingFactorDest DestAlphaFactor { get; set; }
 
         // Scissor
-        internal int ScissorX {  get; set; }
-        internal int ScissorY {  get; set; }
-        internal int ScissorWidth {  get; set; }
-        internal int ScissorHeight {  get; set; }
+        internal int ScissorX { get; set; }
+        internal int ScissorY { get; set; }
+        internal int ScissorWidth { get; set; }
+        internal int ScissorHeight { get; set; }
 
         // Last framebuffer that was bound
         internal int LastBoundFbo { get; set; }
