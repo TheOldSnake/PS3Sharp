@@ -4,21 +4,22 @@
     {
         internal ref struct RsxFifoCommand
         {
-            private uint _currentCommand;
-            private int _currentIndex;
             private readonly ReadOnlySpan<uint> _parameters;
+            private int _currentIndex;
             private bool _isCleared;
+            private readonly bool _isIncrementing;
 
             internal RsxCommand BaseCommand { get; }
+            internal uint CurrentCommand { get; private set; }
 
-            internal readonly uint CurrentCommand => _currentCommand;
             internal readonly bool IsCompleted => _currentIndex == _parameters.Length || _isCleared;
 
             internal RsxFifoCommand(RsxCommand command, ReadOnlySpan<uint> parameters)
             {
                 BaseCommand = command;
+                CurrentCommand = BaseCommand.MethodRegister;
                 _parameters = parameters;
-                _currentCommand = BaseCommand.MethodRegister;
+                _isIncrementing = !BaseCommand.NonIncrement;
             }
 
             internal uint ReadNextParameter() => _parameters[_currentIndex++];
@@ -27,9 +28,9 @@
 
             internal void UpdateCommand()
             {
-                if (!BaseCommand.NonIncrement)
+                if (_isIncrementing)
                 {
-                    _currentCommand += 4;
+                    CurrentCommand += 4;
                 }
             }
         }
