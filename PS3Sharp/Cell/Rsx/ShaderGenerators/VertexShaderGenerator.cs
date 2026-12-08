@@ -1,4 +1,5 @@
 using PS3Sharp.Common;
+using static PS3Sharp.Cell.Rsx.RealitySynthesizer;
 
 namespace PS3Sharp.Cell.Rsx
 {
@@ -135,11 +136,11 @@ namespace PS3Sharp.Cell.Rsx
             return v;
         }
 
-        internal void UploadInstructions(Queue<BigEndian<uint>> data)
+        internal void UploadInstructions(RsxFifoCommand command)
         {
-            while (data.Count > 0)
+            while (!command.IsCompleted)
             {
-                BigEndian<uint> value = data.Dequeue();
+                BigEndian<uint> value = command.ReadNextParameter();
                 _vertexShaderBuffer[VertexShaderLoadIndex] = value;
                 VertexShaderLoadIndex++;
             }

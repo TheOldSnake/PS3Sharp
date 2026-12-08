@@ -10,18 +10,28 @@ namespace PS3Sharp.Cell.Rsx
     {
         internal void HandleInstruction(RsxCommand command, ref CellGcmCtrlRegister ctrl)
         {
-            //PrintCommand(command);
-            BigEndian<uint>[] param_array = _memoryManager.ReadArray<BigEndian<uint>>(_cellGcmSys.IoToEa(ctrl.Get), (int)command.MethodCount);
-            Queue<BigEndian<uint>> param = new(param_array);   // this is very bad and slow
+            // Load parameters
+            uint parameterAddress = _cellGcmSys.IoToEa(ctrl.Get);
+            int parameterCount = (int)command.MethodCount;
+            Span<uint> parameters = parameterCount < 64 ? stackalloc uint[parameterCount] : new uint[parameterCount];
 
-            ctrl.Get += command.MethodCount * 4;
-            uint methodRegister = command.MethodRegister;
-
-            while (param.Count > 0)
+            for (int i = 0; i < parameterCount; i++)
             {
-                switch (methodRegister)
+                parameters[i] = _memoryManager.Read<BigEndian<uint>>(parameterAddress + (uint)(i * 4));
+            }
+
+            // Create a fifo command
+            RsxFifoCommand fifo = new(command, parameters);
+
+            // Update get
+            ctrl.Get += (uint)parameterCount * 4;
+
+            // TODO: Lookup table
+            while (!fifo.IsCompleted)
+            {
+                switch (fifo.CurrentCommand)
                 {
-                    case Nv40TclNop:                    /* NOP */
+                    case Nv40TclNop:                  /* NOP */
                     case Nv40TclVtxCacheInvalidate:   /* NOP?? */
                     case Nv40TclVtxCacheInvalidate2:  /* NOP?? */
 
@@ -38,106 +48,106 @@ namespace PS3Sharp.Cell.Rsx
                     case Nv303dAlphaFuncEnable:
                     case Nv303dFogEnable:
 
-                        param.Clear();
+                        fifo.ClearFifo();
                         break;
 
                     case GcmFlipCommand:
-                        Flip(param);
+                        Flip(ref fifo);
                         break;
 
                     case Nv406eTclSetRef:
-                        SetRef(param);
+                        SetRef(ref fifo);
                         break;
 
                     case Nv406eTclSemaphoreOffset:
                     case Nv40TclSemaphoreBackendwriteOffset:
-                        SemaphoreBackendwriteOffset(param);
+                        SemaphoreBackendwriteOffset(ref fifo);
                         break;
 
                     case Nv406eTclSetCtxDmaSemaphore:
-                        SET_CTX_DMA_SEMAPHORE(param);
+                        SET_CTX_DMA_SEMAPHORE(ref fifo);
                         break;
 
                     case Nv40TclSemaphoreBackendwriteRelease:
-                        SemaphoreBackendwriteRelease(param);
+                        SemaphoreBackendwriteRelease(ref fifo);
                         break;
 
                     case Nv406eTclSemaphoreAcquire:
-                        SemaphoreAcquire(param);
+                        SemaphoreAcquire(ref fifo);
                         break;
 
                     case Nv406eTclSemaphoreRelease:
                     case Nv4097TextureReadSemaphoreRelease:
-                        SemaphoreRelease(param);
+                        SemaphoreRelease(ref fifo);
                         break;
 
                     case Nv34TclPrimitive3dColorMask:
-                        Primitive3DColorMask(param);
+                        Primitive3DColorMask(ref fifo);
                         break;
 
                     case Nv34TclPrimitive3dFogColor:
-                        Primitive3DFogColor(param);
+                        Primitive3DFogColor(ref fifo);
                         break;
 
                     case Nv40TclViewportHoriz:
-                        ViewPortHorizontal(param);
+                        ViewPortHorizontal(ref fifo);
                         break;
 
                     case Nv40TclViewportVert:
-                        ViewPortVertical(param);
+                        ViewPortVertical(ref fifo);
                         break;
 
                     case Nv40TclDepthRange:
-                        DepthRange(param);
+                        DepthRange(ref fifo);
                         break;
 
                     case Nv40TclViewportOffsetX:
                     case Nv40TclViewportOffsetY:
                     case Nv40TclViewportOffsetZ:
                     case Nv40TclViewportOffsetW:
-                        ViewPortOffset(methodRegister, param);
+                        ViewPortOffset(ref fifo);
                         break;
 
                     case Nv40TclViewportScaleX:
                     case Nv40TclViewportScaleY:
                     case Nv40TclViewportScaleZ:
                     case Nv40TclViewportScaleW:
-                        ViewPortScale(methodRegister, param);
+                        ViewPortScale(ref fifo);
                         break;
 
                     case Nv40TclScissorHoriz:
-                        ScissorHorizontal(param);
+                        ScissorHorizontal(ref fifo);
                         break;
 
                     case Nv40TclScissorVert:
-                        ScissorVertical(param);
+                        ScissorVertical(ref fifo);
                         break;
 
                     case Nv40TclDepthTestEnable:
-                        DepthTestEnable(param);
+                        DepthTestEnable(ref fifo);
                         break;
 
                     case Nv40TclDepthFunc:
-                        DepthFunction(param);
+                        DepthFunction(ref fifo);
                         break;
 
                     case Nv40TclShadeModel:
-                        ShadeModel(param);
+                        ShadeModel(ref fifo);
                         break;
 
                     case Nv40TclDepthWriteEnable:
-                        DepthWriteEnable(param);
+                        DepthWriteEnable(ref fifo);
                         break;
 
                     case Nv40TclFrontFace:
-                        FrontFace(param);
+                        FrontFace(ref fifo);
                         break;
 
                     case Nv40TclDmaColor0:
                     case Nv40TclDmaColor1:
                     case Nv40TclDmaColor2:
                     case Nv40TclDmaColor3:
-                        DMAColor(methodRegister, param);
+                        DMAColor(ref fifo);
                         break;
 
                     case Nv34TclPrimitive3dDmaInMemory0:
@@ -149,59 +159,59 @@ namespace PS3Sharp.Cell.Rsx
                     case Nv34TclPrimitive3dDmaInMemory6:
                     case Nv34TclPrimitive3dDmaInMemory7:
                     case Nv34TclPrimitive3dDmaInMemory8:
-                        Primitive_3D_DMA_In_Memory(param);
+                        Primitive_3D_DMA_In_Memory(ref fifo);
                         break;
 
                     case Nv40TclRtFormat:
-                        RTFormat(param);
+                        RTFormat(ref fifo);
                         break;
 
                     case Nv40TclZetaPitch:
-                        ZetaPitch(param);
+                        ZetaPitch(ref fifo);
                         break;
 
                     case Nv40TclColor2Pitch:
-                        Color2Pitch(param);
+                        Color2Pitch(ref fifo);
                         break;
 
                     case Nv40TclColor3Pitch:
-                        Color3Pitch(param);
+                        Color3Pitch(ref fifo);
                         break;
 
                     case Nv40TclRtEnable:
-                        RTEnable(param);
+                        RTEnable(ref fifo);
                         break;
 
                     case Nv40TclWindowOffset:
-                        WindowOffset(param);
+                        WindowOffset(ref fifo);
                         break;
 
                     case Nv40TclRtHoriz:
-                        RTHorizontal(param);
+                        RTHorizontal(ref fifo);
                         break;
 
                     case Nv40TclRtVert:
-                        RTVertical(param);
+                        RTVertical(ref fifo);
                         break;
 
                     case Nv40TclShaderWindow:
-                        ShaderWindow(param);
+                        ShaderWindow(ref fifo);
                         break;
 
                     case Nv40TclClearValueColor:
-                        ClearValueColor(param);
+                        ClearValueColor(ref fifo);
                         break;
 
                     case Nv40TclClearValueDepth:
-                        ClearValueDepth(param);
+                        ClearValueDepth(ref fifo);
                         break;
 
                     case Nv40TclClearBuffers:
-                        ClearBuffers(param);
+                        ClearBuffers(ref fifo);
                         break;
 
                     case Nv40TclDepthControl:
-                        DepthControl(param);
+                        DepthControl(ref fifo);
                         break;
 
                     case Nv40TclViewportClipHoriz0:
@@ -212,108 +222,108 @@ namespace PS3Sharp.Cell.Rsx
                     case Nv40TclViewportClipHoriz5:
                     case Nv40TclViewportClipHoriz6:
                     case Nv40TclViewportClipHoriz7:
-                        ViewPortClipHorizontal(param);
+                        ViewPortClipHorizontal(ref fifo);
                         break;
 
                     case Nv40TclVpUploadFromId:
-                        VP_UploadFromID(param);
+                        VP_UploadFromID(ref fifo);
                         break;
 
                     case Nv40TclVpStartFromId:
-                        VP_StartFromID(param);
+                        VP_StartFromID(ref fifo);
                         break;
 
                     case Nv40TclVpUploadInst:
-                        VP_UploadInstructions(param);
+                        VP_UploadInstructions(ref fifo);
                         break;
 
                     case Nv40TclVpAttribEn:
-                        VP_AttributeEnable(param);
+                        VP_AttributeEnable(ref fifo);
                         break;
 
                     case Nv40TclVpResultEn:
-                        VP_ResultEnable(param);
+                        VP_ResultEnable(ref fifo);
                         break;
 
                     case Nv40TclTransformTimeout:
-                        TransformTimeout(param);
+                        TransformTimeout(ref fifo);
                         break;
 
                     case Nv40TclVpUploadConstId:
-                        VP_UploadConstantID(param);
+                        VP_UploadConstantID(ref fifo);
                         break;
 
                     case Nv40TclVpUploadConstX:
-                        VP_UploadConstantX(param);
+                        VP_UploadConstantX(ref fifo);
                         break;
 
                     case Nv40TclFpAddress:
-                        FP_Address(param);
+                        FP_Address(ref fifo);
                         break;
 
                     case Nv40TclFpControl:
-                        FP_Control(param);
+                        FP_Control(ref fifo);
                         break;
 
                     case Nv40TclClipPlaneEnable:
-                        ClipPlaneEnable(param);
+                        ClipPlaneEnable(ref fifo);
                         break;
 
                     case Nv40TclTexCoordControl:
                     case Nv40TclTexCoordControl + 4:
-                        TexCoordControl(param);
+                        TexCoordControl(ref fifo);
                         break;
 
                     case Nv3062SetContextDmaImageDestin:
-                        SetContextDMAImageDest(param);
+                        SetContextDMAImageDest(ref fifo);
                         break;
 
                     case Nv3062SetOffsetDestin:
-                        SetOffsetDest(param);
+                        SetOffsetDest(ref fifo);
                         break;
 
                     case Nv3062SetColorFormat:
-                        SetColorFormat(param);
+                        SetColorFormat(ref fifo);
                         break;
 
                     case Nv308aPoint:
-                        Point_Position(param);
+                        Point_Position(ref fifo);
                         break;
 
                     case Nv308aSizeOut:
-                        SizeOut(param);
+                        SizeOut(ref fifo);
                         break;
 
                     case Nv308aColor:
-                        Point_Color(param);
+                        Point_Color(ref fifo);
                         break;
 
                     case Nv40TclBlendEnable:
-                        BlendEnable(param);
+                        BlendEnable(ref fifo);
                         break;
 
                     case Nv40TclBlendFuncSrc:
-                        BlendFunctionSRC(param);
+                        BlendFunctionSRC(ref fifo);
                         break;
 
                     case Nv40TclBlendFuncDst:
-                        BlendFunctionDST(param);
+                        BlendFunctionDST(ref fifo);
                         break;
 
                     case Nv40TclBlendColor:
-                        BlendColor(param);
+                        BlendColor(ref fifo);
                         break;
 
                     case Nv40TclBlendEquation:
-                        BlendEquation(param);
+                        BlendEquation(ref fifo);
                         break;
 
                     case Nv40TclColorLogicOpEnable:
-                        ColorLogicOPEnable(param);
+                        ColorLogicOPEnable(ref fifo);
                         break;
 
                     case Nv40TclColorLogicOp:
-                        ColorLogicOP(param);
+                        ColorLogicOP(ref fifo);
                         break;
 
                     case Nv40TclTexOffset0:
@@ -332,7 +342,7 @@ namespace PS3Sharp.Cell.Rsx
                     case Nv40TclTexOffset13:
                     case Nv40TclTexOffset14:
                     case Nv40TclTexOffset15:
-                        TexOffset(methodRegister, param);
+                        TexOffset(ref fifo);
                         break;
 
                     case Nv40TclTexFormat0:
@@ -351,7 +361,7 @@ namespace PS3Sharp.Cell.Rsx
                     case Nv40TclTexFormat13:
                     case Nv40TclTexFormat14:
                     case Nv40TclTexFormat15:
-                        TexFormat(methodRegister, param);
+                        TexFormat(ref fifo);
                         break;
 
                     case Nv40TclTexSwizzle0:
@@ -370,7 +380,7 @@ namespace PS3Sharp.Cell.Rsx
                     case Nv40TclTexSwizzle13:
                     case Nv40TclTexSwizzle14:
                     case Nv40TclTexSwizzle15:
-                        TesSwizzle(methodRegister, param);
+                        TesSwizzle(ref fifo);
                         break;
 
                     case Nv40TclTexSize00:
@@ -389,7 +399,7 @@ namespace PS3Sharp.Cell.Rsx
                     case Nv40TclTexSize013:
                     case Nv40TclTexSize014:
                     case Nv40TclTexSize015:
-                        TexSize0(methodRegister, param);
+                        TexSize0(ref fifo);
                         break;
 
                     case Nv40TclTexSize10:
@@ -408,7 +418,7 @@ namespace PS3Sharp.Cell.Rsx
                     case Nv40TclTexSize113:
                     case Nv40TclTexSize114:
                     case Nv40TclTexSize115:
-                        TexSize1(methodRegister, param);
+                        TexSize1(ref fifo);
                         break;
 
 
@@ -428,7 +438,7 @@ namespace PS3Sharp.Cell.Rsx
                     case Nv40TclTexEnable13:
                     case Nv40TclTexEnable14:
                     case Nv40TclTexEnable15:
-                        TexEnable(methodRegister, param);
+                        TexEnable(ref fifo);
                         break;
 
                     case Nv40TclTexFilter0:
@@ -447,7 +457,7 @@ namespace PS3Sharp.Cell.Rsx
                     case Nv40TclTexFilter13:
                     case Nv40TclTexFilter14:
                     case Nv40TclTexFilter15:
-                        TexFilter(methodRegister, param);
+                        TexFilter(ref fifo);
                         break;
 
                     case Nv40TclTexWrap0:
@@ -466,11 +476,11 @@ namespace PS3Sharp.Cell.Rsx
                     case Nv40TclTexWrap13:
                     case Nv40TclTexWrap14:
                     case Nv40TclTexWrap15:
-                        TexWrap(methodRegister, param);
+                        TexWrap(ref fifo);
                         break;
 
                     case Nv40TclTexCacheCtl:
-                        TexCacheCtl(param);
+                        TexCacheCtl(ref fifo);
                         break;
 
                     case Nv40TclVtxfmt0:
@@ -489,7 +499,7 @@ namespace PS3Sharp.Cell.Rsx
                     case Nv40TclVtxfmt13:
                     case Nv40TclVtxfmt14:
                     case Nv40TclVtxfmt15:
-                        VertexFormat(methodRegister, param);
+                        VertexFormat(ref fifo);
                         break;
 
                     case Nv40TclVtxbufAddress0:
@@ -508,7 +518,7 @@ namespace PS3Sharp.Cell.Rsx
                     case Nv40TclVtxbufAddress13:
                     case Nv40TclVtxbufAddress14:
                     case Nv40TclVtxbufAddress15:
-                        VertexBufferAddress(methodRegister, param);
+                        VertexBufferAddress(ref fifo);
                         break;
 
                     case Nv40TclVtxAttr2f0:
@@ -526,7 +536,7 @@ namespace PS3Sharp.Cell.Rsx
                     case Nv40TclVtxAttr2f12:
                     case Nv40TclVtxAttr2f13:
                     case Nv40TclVtxAttr2f14:
-                        VertexImmediate2F(methodRegister, param);
+                        VertexImmediate2F(ref fifo);
                         break;
 
                     case Nv40TclVtxAttr4f0:
@@ -544,53 +554,42 @@ namespace PS3Sharp.Cell.Rsx
                     case Nv40TclVtxAttr4f12:
                     case Nv40TclVtxAttr4f13:
                     case Nv40TclVtxAttr4f14:
-                        VertexImmediate4F(methodRegister, param);
+                        VertexImmediate4F(ref fifo);
                         break;
 
                     case Nv40TclVbIndexBatchOffset:
-                        IndexBatchOffset(param);
+                        IndexBatchOffset(ref fifo);
                         break;
 
                     case Nv40TclBeginEnd:
-                        BeginEnd(param);
+                        BeginEnd(ref fifo);
                         break;
 
                     case Nv40TclVbIndexBatchDraw:
-                        IndexBatchDraw(param);
+                        IndexBatchDraw(ref fifo);
                         break;
 
                     case Nv40TclVbVertexBatch:
-                        VertexBatchDraw(param);
+                        VertexBatchDraw(ref fifo);
                         break;
 
                     case Nv40TclDividerFrequencyOp:
-                        DividerFrequencyOp(param);
+                        DividerFrequencyOp(ref fifo);
                         break;
 
                     default:
                         //Console.WriteLine($"[RSX] Unknown MethodRegister: {methodRegister:X} raw = {command.Raw:X8} param_count = {param.Count}");
-                        param.Clear();
+                        fifo.ClearFifo();
                         break;
-
-                        throw new Exception($"[RSX] Unknown MethodRegister: {methodRegister:X} base command raw = {command.Raw:X8} param_count = {param.Count}");
                 }
 
-
-                if (!command.NonIncrement)
-                {
-                    methodRegister += 4;
-                }
-            }
-
-            if (param.Count > 0)
-            {
-                throw new Exception($"{command.Raw:X8} -- param: {param.Count}");
+                fifo.UpdateCommand();
             }
         }
 
-        private void Flip(Queue<BigEndian<uint>> param)
+        private void Flip(ref RsxFifoCommand fifo)
         {
-            uint bufferID = param.Dequeue(); // ?
+            uint bufferID = fifo.ReadNextParameter();
 
             if (CurrentState.FrameDirty)
             {
@@ -621,39 +620,39 @@ namespace PS3Sharp.Cell.Rsx
             }
         }
 
-        private void SetRef(Queue<BigEndian<uint>> param)
+        private void SetRef(ref RsxFifoCommand fifo)
         {
-            uint ref_value = param.Dequeue();
+            uint ref_value = fifo.ReadNextParameter();
 
             CellGcmCtrlRegister ctrl = _memoryManager.Read<CellGcmCtrlRegister>(CtrlPtr);
             ctrl.Ref = ref_value;
             _memoryManager.Write<CellGcmCtrlRegister>(CtrlPtr, ctrl);
         }
 
-        private void SemaphoreBackendwriteOffset(Queue<BigEndian<uint>> param)
+        private void SemaphoreBackendwriteOffset(ref RsxFifoCommand fifo)
         {
-            CurrentState.CurrentSemaphoreOffset = param.Dequeue();
+            CurrentState.CurrentSemaphoreOffset = fifo.ReadNextParameter();
             //Console.WriteLine($"[RSX] SemaphoreBackendwriteOffset = [{CurrentState.CurrentSemaphoreOffset}]");
         }
 
-        private void SET_CTX_DMA_SEMAPHORE(Queue<BigEndian<uint>> param)
+        private void SET_CTX_DMA_SEMAPHORE(ref RsxFifoCommand fifo)
         {
-            CurrentState.CurrentSemaphoreLocation = param.Dequeue() & 1;
+            CurrentState.CurrentSemaphoreLocation = fifo.ReadNextParameter() & 1;
         }
 
-        private void SemaphoreBackendwriteRelease(Queue<BigEndian<uint>> param)
+        private void SemaphoreBackendwriteRelease(ref RsxFifoCommand fifo)
         {
             // wvalue is: u32 wvalue = (value&0xff00ff00) | ((value>>16)&0xff) | ((value&0xff)<<16);
             // Reverse it
-            uint wvalue = param.Dequeue();
+            uint wvalue = fifo.ReadNextParameter();
             uint value = (wvalue & 0xff00ff00) | ((wvalue & 0xff) << 16) | ((wvalue >> 16) & 0xff);
             _memoryManager.Write<BigEndian<uint>>(LabelsPtr + CurrentState.CurrentSemaphoreOffset, value);
             //Console.WriteLine($"[RSX] SemaphoreBackendwriteRelease [{CurrentState.CurrentSemaphoreOffset}] = 0x{value:X8}");
         }
 
-        private void SemaphoreAcquire(Queue<BigEndian<uint>> param)
+        private void SemaphoreAcquire(ref RsxFifoCommand fifo)
         {
-            BigEndian<uint> arg = param.Dequeue();
+            BigEndian<uint> arg = fifo.ReadNextParameter();
 
             // This command makes RSX waits until semaphore value == argument
             // We just compare the values as big endian instead of reversing every time
@@ -665,25 +664,25 @@ namespace PS3Sharp.Cell.Rsx
             //}
         }
 
-        private void SemaphoreRelease(Queue<BigEndian<uint>> param)
+        private void SemaphoreRelease(ref RsxFifoCommand fifo)
         {
-            uint value = param.Dequeue();
+            uint value = fifo.ReadNextParameter();
             _memoryManager.Write<BigEndian<uint>>(LabelsPtr + CurrentState.CurrentSemaphoreOffset, value);
             //Console.WriteLine($"[RSX] SemaphoreRelease [{CurrentState.CurrentSemaphoreOffset}] = 0x{value:X8}");
         }
 
-        internal void DividerFrequencyOp(Queue<BigEndian<uint>> param)
+        internal void DividerFrequencyOp(ref RsxFifoCommand fifo)
         {
-            uint op = param.Dequeue();
+            uint op = fifo.ReadNextParameter();
             if (op != 0)
             {
                 Console.WriteLine($"[RSX] NV40TCL_DIVIDER_FREQUENCY_OP = 0x{op:X8}");
             }
         }
 
-        private void Primitive3DColorMask(Queue<BigEndian<uint>> param)
+        private void Primitive3DColorMask(ref RsxFifoCommand fifo)
         {
-            uint colorMask = param.Dequeue();
+            uint colorMask = fifo.ReadNextParameter();
 
             bool r = (colorMask & GcmColorMaskR) > 0;
             bool g = (colorMask & GcmColorMaskG) > 0;
@@ -693,35 +692,35 @@ namespace PS3Sharp.Cell.Rsx
             Renderer.SetColorMask(r, g, b, a);
         }
 
-        private void Primitive3DFogColor(Queue<BigEndian<uint>> param)
+        private void Primitive3DFogColor(ref RsxFifoCommand fifo)
         {
-            uint fogColor = param.Dequeue();
+            uint fogColor = fifo.ReadNextParameter();
         }
 
-        private void ViewPortHorizontal(Queue<BigEndian<uint>> param)
+        private void ViewPortHorizontal(ref RsxFifoCommand fifo)
         {
-            uint w = param.Dequeue() >> 16;
-            uint h = param.Dequeue() >> 16;
+            uint w = fifo.ReadNextParameter() >> 16;
+            uint h = fifo.ReadNextParameter() >> 16;
         }
 
-        private void ViewPortVertical(Queue<BigEndian<uint>> param)
+        private void ViewPortVertical(ref RsxFifoCommand fifo)
         {
-            uint p1 = param.Dequeue();
-            uint p2 = param.Dequeue();
+            uint p1 = fifo.ReadNextParameter();
+            uint p2 = fifo.ReadNextParameter();
         }
 
-        private void DepthRange(Queue<BigEndian<uint>> param)
+        private void DepthRange(ref RsxFifoCommand fifo)
         {
             //TODO
-            float min = Unsafe.BitCast<uint, float>(param.Dequeue());
-            float max = Unsafe.BitCast<uint, float>(param.Dequeue());
+            float min = Unsafe.BitCast<uint, float>(fifo.ReadNextParameter());
+            float max = Unsafe.BitCast<uint, float>(fifo.ReadNextParameter());
         }
 
-        private void ViewPortOffset(uint methodRegister, Queue<BigEndian<uint>> param)
+        private void ViewPortOffset(ref RsxFifoCommand fifo)
         {
             //TODO
-            int index = (int)((methodRegister - Nv40TclViewportOffsetX) >> 2);
-            uint raw = param.Dequeue();
+            int index = (int)((fifo.CurrentCommand - Nv40TclViewportOffsetX) >> 2);
+            uint raw = fifo.ReadNextParameter();
             float value = Unsafe.BitCast<uint, float>(raw);
 
             if (CurrentState.ViewPortOffset[index] != value)
@@ -733,11 +732,11 @@ namespace PS3Sharp.Cell.Rsx
             }
         }
 
-        private void ViewPortScale(uint methodRegister, Queue<BigEndian<uint>> param)
+        private void ViewPortScale(ref RsxFifoCommand fifo)
         {
             //TODO
-            int index = (int)((methodRegister - Nv40TclViewportScaleX) >> 2);
-            uint raw = param.Dequeue();
+            int index = (int)((fifo.CurrentCommand - Nv40TclViewportScaleX) >> 2);
+            uint raw = fifo.ReadNextParameter();
             float value = Unsafe.BitCast<uint, float>(raw);
 
             if (CurrentState.ViewPortScale[index] != value)
@@ -749,127 +748,126 @@ namespace PS3Sharp.Cell.Rsx
             }
         }
 
-        private void ScissorHorizontal(Queue<BigEndian<uint>> param)
+        private void ScissorHorizontal(ref RsxFifoCommand fifo)
         {
-            uint value = param.Dequeue();
+            uint value = fifo.ReadNextParameter();
             CurrentState.ScissorX = value & 0xFFFF;
             CurrentState.ScissorWidth = (value >> 16) & 0xFFFF;
             Renderer.SetScissorHorizontal((int)CurrentState.ScissorX, (int)CurrentState.ScissorWidth);
         }
 
-        private void ScissorVertical(Queue<BigEndian<uint>> param)
+        private void ScissorVertical(ref RsxFifoCommand fifo)
         {
-            uint value = param.Dequeue();
+            uint value = fifo.ReadNextParameter();
             CurrentState.ScissorY = value & 0xFFFF;
             CurrentState.ScissorHeight = (value >> 16) & 0xFFFF;
             Renderer.SetScissorVertical(720 - (int)(CurrentState.ScissorY + CurrentState.ScissorHeight), (int)CurrentState.ScissorHeight);
         }
 
-        private void DepthTestEnable(Queue<BigEndian<uint>> param)
+        private void DepthTestEnable(ref RsxFifoCommand fifo)
         {
-            uint value = param.Dequeue();
+            uint value = fifo.ReadNextParameter();
             CurrentState.DepthTestEnabled = value != 0;
             Renderer.SetDepthTest(CurrentState.DepthTestEnabled);
         }
 
-        private void DepthFunction(Queue<BigEndian<uint>> param)
+        private void DepthFunction(ref RsxFifoCommand fifo)
         {
             // TODO: Enum
-            uint function = param.Dequeue();
+            uint function = fifo.ReadNextParameter();
             Renderer.SetDepthFunction(function);
         }
 
-        private void ShadeModel(Queue<BigEndian<uint>> param)
+        private void ShadeModel(ref RsxFifoCommand fifo)
         {
             //TODO
-            param.Clear();
+            fifo.ClearFifo();
         }
 
-        private void DepthWriteEnable(Queue<BigEndian<uint>> param)
+        private void DepthWriteEnable(ref RsxFifoCommand fifo)
         {
             //Depth Mask
-            uint value = param.Dequeue();
+            uint value = fifo.ReadNextParameter();
             CurrentState.DepthMask = value > 0;
             Renderer.SetDepthMask(CurrentState.DepthMask);
         }
 
-        private void FrontFace(Queue<BigEndian<uint>> param)
+        private void FrontFace(ref RsxFifoCommand fifo)
         {
             //TODO
-            param.Clear();
+            fifo.ClearFifo();
         }
 
-        private void Primitive_3D_DMA_In_Memory(Queue<BigEndian<uint>> param)
+        private void Primitive_3D_DMA_In_Memory(ref RsxFifoCommand fifo)
         {
             //TODO
-            param.Clear();
+            fifo.ClearFifo();
         }
 
-        private void DMAColor(uint methodRegister, Queue<BigEndian<uint>> param)
+        private void DMAColor(ref RsxFifoCommand fifo)
         {
-            if (methodRegister == Nv40TclDmaColor0)
+            if (fifo.CurrentCommand == Nv40TclDmaColor0)
             {
-                CurrentState.SurfaceALocation = param.Dequeue();
+                CurrentState.SurfaceALocation = fifo.ReadNextParameter();
             }
 
-            //todo
-            param.Clear();
+            //TODO
+            fifo.ClearFifo();
         }
 
-        private void RTFormat(Queue<BigEndian<uint>> param)
+        private void RTFormat(ref RsxFifoCommand fifo)
         {
             // TODO
             //Console.WriteLine($"RSX NV40TCL_RT_FORMAT");
 
             // format ?
-            uint format = param.Dequeue();
+            uint format = fifo.ReadNextParameter();
 
             // pitch ?
-            uint pitch = param.Dequeue();
+            uint pitch = fifo.ReadNextParameter();
 
             // Render surface coloroffset[0]
-            CurrentState.SurfaceAOffset = param.Dequeue();
+            CurrentState.SurfaceAOffset = fifo.ReadNextParameter();
 
             // other stuff
-            param.Clear();
+            fifo.ClearFifo();
         }
 
-        private void ZetaPitch(Queue<BigEndian<uint>> param)
+        private void ZetaPitch(ref RsxFifoCommand fifo)
         {
             //TODO
-            param.Clear();
+            fifo.ClearFifo();
         }
 
-        private void Color2Pitch(Queue<BigEndian<uint>> param)
+        private void Color2Pitch(ref RsxFifoCommand fifo)
         {
             //TODO
-            param.Clear();
+            fifo.ClearFifo();
         }
 
-
-        private void Color3Pitch(Queue<BigEndian<uint>> param)
+        private void Color3Pitch(ref RsxFifoCommand fifo)
         {
             //TODO
-            param.Clear();
+            fifo.ClearFifo();
         }
 
-        private void RTEnable(Queue<BigEndian<uint>> param)
+        private void RTEnable(ref RsxFifoCommand fifo)
         {
             //TODO
-            param.Clear();
+            fifo.ClearFifo();
         }
 
-        private void WindowOffset(Queue<BigEndian<uint>> param)
+        private void WindowOffset(ref RsxFifoCommand fifo)
         {
             //TODO
-            param.Clear();
+            fifo.ClearFifo();
         }
 
-        private void RTHorizontal(Queue<BigEndian<uint>> param)
+        private void RTHorizontal(ref RsxFifoCommand fifo)
         {
             // Surface clip X
-            uint clip = param.Dequeue();
-            uint x = clip & 0xFFFF;            // todo
+            uint clip = fifo.ReadNextParameter();
+            uint x = clip & 0xFFFF;            // TODO
             int width = (int)((clip >> 16) & 0xFFFF);
 
             if (width != CurrentState.SurfaceClip[0])
@@ -883,11 +881,11 @@ namespace PS3Sharp.Cell.Rsx
             //Console.WriteLine($"[RSX] Surface Clip width = {width}");
         }
 
-        private void RTVertical(Queue<BigEndian<uint>> param)
+        private void RTVertical(ref RsxFifoCommand fifo)
         {
             // Surface clip Y
-            uint clip = param.Dequeue();
-            uint y = clip & 0xFFFF;             // todo
+            uint clip = fifo.ReadNextParameter();
+            uint y = clip & 0xFFFF;             // TODO
             int height = (int)((clip >> 16) & 0xFFFF);
 
             if (height != CurrentState.SurfaceClip[1])
@@ -901,15 +899,15 @@ namespace PS3Sharp.Cell.Rsx
             //Console.WriteLine($"[RSX] Surface Clip height = {height}");
         }
 
-        private void ShaderWindow(Queue<BigEndian<uint>> param)
+        private void ShaderWindow(ref RsxFifoCommand fifo)
         {
             //TODO
-            param.Clear();
+            fifo.ClearFifo();
         }
 
-        private void ClearValueColor(Queue<BigEndian<uint>> param)
+        private void ClearValueColor(ref RsxFifoCommand fifo)
         {
-            uint color = param.Dequeue();
+            uint color = fifo.ReadNextParameter();
 
             float r = (color & 0xFF) / 255.0f;
             float g = ((color >> 8) & 0xFF) / 255.0f;
@@ -919,20 +917,20 @@ namespace PS3Sharp.Cell.Rsx
             Renderer.SetClearColor(r, g, b, a);
         }
 
-        private void ClearValueDepth(Queue<BigEndian<uint>> param)
+        private void ClearValueDepth(ref RsxFifoCommand fifo)
         {
             //Console.WriteLine($"RSX NV40TCL_CLEAR_VALUE_DEPTH param_count = {command.MethodCount}");
-            param.Clear();
+            fifo.ClearFifo();
         }
 
-        private void ClearBuffers(Queue<BigEndian<uint>> param)
+        private void ClearBuffers(ref RsxFifoCommand fifo)
         {
             //Console.WriteLine($"RSX NV40TCL_CLEAR_BUFFERS param_count = {command.MethodCount}");
 
             // ensure that we're clearing the target buffer
             BindSurfaceA();
 
-            uint value = param.Dequeue();
+            uint value = fifo.ReadNextParameter();
             if (((value >> 4) & 0xF) != 0)
             {           
                 Renderer.ClearColorBuffer();
@@ -953,106 +951,87 @@ namespace PS3Sharp.Cell.Rsx
             CurrentState.FrameDirty = true;
         }
 
-        private void DepthControl(Queue<BigEndian<uint>> param)
+        private void DepthControl(ref RsxFifoCommand fifo)
         {
-            param.Clear();
+            fifo.ClearFifo();
         }
 
-        private void ViewPortClipHorizontal(Queue<BigEndian<uint>> param)
+        private void ViewPortClipHorizontal(ref RsxFifoCommand fifo)
         {
-            param.Clear();
+            fifo.ClearFifo();
         }
 
         //-----------------------------------------------Shader stuff-------------------------------------------------
-        private void VP_UploadFromID(Queue<BigEndian<uint>> param)
+        private void VP_UploadFromID(ref RsxFifoCommand fifo)
         {
-            uint loadIndex = param.Dequeue() * 4; // Index of instruction to load at in the buffer
+            uint loadIndex = fifo.ReadNextParameter() * 4; // Index of instruction to load at in the buffer
             _vertexShaderGenerator.VertexShaderLoadIndex = loadIndex;
         }
 
-        private void VP_StartFromID(Queue<BigEndian<uint>> param)
+        private void VP_StartFromID(ref RsxFifoCommand fifo)
         {
-            uint startIndex = param.Dequeue() * 4; // Index of the first instruction in the program
+            uint startIndex = fifo.ReadNextParameter() * 4; // Index of the first instruction in the program
             _vertexShaderGenerator.VertexShaderShaderStart = startIndex;
         }
 
-        private void VP_UploadInstructions(Queue<BigEndian<uint>> param)
+        private void VP_UploadInstructions(ref RsxFifoCommand fifo)
         {
             //Console.WriteLine($"RSX NV40TCL_VP_UPLOAD_INST param_count = {param.Count}");
-            _vertexShaderGenerator.UploadInstructions(param);
+            _vertexShaderGenerator.UploadInstructions(fifo);
         }
 
-        private void VP_AttributeEnable(Queue<BigEndian<uint>> param)
+        private void VP_AttributeEnable(ref RsxFifoCommand fifo)
         {
-            uint mask = param.Dequeue();
+            uint mask = fifo.ReadNextParameter();
         }
 
-        private void VP_ResultEnable(Queue<BigEndian<uint>> param)
+        private void VP_ResultEnable(ref RsxFifoCommand fifo)
         {
-            uint mask = param.Dequeue();
+            uint mask = fifo.ReadNextParameter();
         }
 
-        private void TransformTimeout(Queue<BigEndian<uint>> param)
+        private void TransformTimeout(ref RsxFifoCommand fifo)
         {
-            param.Clear();
+            fifo.ClearFifo();
         }
 
-        private void VP_UploadConstantID(Queue<BigEndian<uint>> param)
+        private void VP_UploadConstantID(ref RsxFifoCommand fifo)
         {
-            uint loadPosition = (uint)param.Dequeue(); //Get load position (first arg)
+            uint loadPosition = fifo.ReadNextParameter(); //Get load position (first arg)
 
             //Console.WriteLine($"RSX NV40TCL_VP_UPLOAD_CONST_ID param_count = {command.MethodCount} load at: {loadPosition}");
             //Console.WriteLine($"Expected count: {CurrentCommand.MethodCount}, actual params: {param.Count}");
 
-            uint count = (uint)param.Count;
+            int index = (int)loadPosition * 4;
 
-            if ((count % 4) != 0)
+            while (!fifo.IsCompleted)
             {
-                //Console.WriteLine("[RSX] NV40TCL_VP_UPLOAD_CONST_ID: warning values count is not a multiple of 4");
-                //throw new Exception();
-            }
-
-            for (uint i = 0; i < count; i++)
-            {
-                uint index = (loadPosition * 4) + i;
-
-                uint raw = param.Dequeue();
+                uint raw = fifo.ReadNextParameter();
                 float value = Unsafe.BitCast<uint, float>(raw);
 
                 if (value != CurrentState.Constants[index])
                 {
                     CurrentState.Constants[index] = value;
                     CurrentState.ConstantsDirty = true;
-
-
-                    //// just for logging
-                    //string channel = string.Empty;
-                    //uint vectorNumber = loadPosition + (i / 4);
-                    //switch (i % 4) {
-                    //    case 0: channel = "x"; break;
-                    //    case 1: channel = "y"; break;
-                    //    case 2: channel = "z"; break;
-                    //    case 3: channel = "w"; break;
-                    //}
-
-                    //Console.WriteLine($"c[{vectorNumber}].{channel} = {value}");
                 }
+
+                index++;
             }
         }
 
-        private void VP_UploadConstantX(Queue<BigEndian<uint>> param)
+        private void VP_UploadConstantX(ref RsxFifoCommand fifo)
         {
             //uint id = (CurrentCommand.Raw - NV40TCL_VP_UPLOAD_CONST_X) / 16;
-            param.Clear();
+            fifo.ClearFifo();
 
             // todo
             throw new Exception($"NV40TCL_VP_UPLOAD_CONST_X");
         }
 
         // Sends the address of the fragment shader program 
-        private void FP_Address(Queue<BigEndian<uint>> param)
+        private void FP_Address(ref RsxFifoCommand fifo)
         {
-            uint offset_loc = param.Dequeue();
+            uint offset_loc = fifo.ReadNextParameter();
             uint offset = offset_loc & ~3U;
             uint loc = (offset_loc & 3) - 1;
 
@@ -1060,91 +1039,88 @@ namespace PS3Sharp.Cell.Rsx
             _fragmentShaderGenerator.FragmentShaderStartAddress = address;
         }
 
-        private void FP_Control(Queue<BigEndian<uint>> param)
+        private void FP_Control(ref RsxFifoCommand fifo)
         {
-            uint fp_control = param.Dequeue();
+            uint fp_control = fifo.ReadNextParameter();
         }
 
-        private void ClipPlaneEnable(Queue<BigEndian<uint>> param)
+        private void ClipPlaneEnable(ref RsxFifoCommand fifo)
         {
-            param.Clear();
+            fifo.ClearFifo();
         }
 
-        private void TexCoordControl(Queue<BigEndian<uint>> param)
+        private void TexCoordControl(ref RsxFifoCommand fifo)
         {
-            param.Clear();
+            fifo.ClearFifo();
         }
 
-        private void SetContextDMAImageDest(Queue<BigEndian<uint>> param)
+        private void SetContextDMAImageDest(ref RsxFifoCommand fifo)
         {
-            param.Clear();
+            fifo.ClearFifo();
         }
 
-        private void SetOffsetDest(Queue<BigEndian<uint>> param)
+        private void SetOffsetDest(ref RsxFifoCommand fifo)
         {
-            CurrentState.DestOffset = param.Dequeue();
+            CurrentState.DestOffset = fifo.ReadNextParameter();
         }
 
-        private void SetColorFormat(Queue<BigEndian<uint>> param)
+        private void SetColorFormat(ref RsxFifoCommand fifo)
         {
-            param.Clear();
+            fifo.ClearFifo();
         }
 
         // Sets the position for NV308A_COLOR
-        private void Point_Position(Queue<BigEndian<uint>> param)
+        private void Point_Position(ref RsxFifoCommand fifo)
         {
             //Still needs to be figured out
-            uint point = param.Dequeue();
+            uint point = fifo.ReadNextParameter();
             CurrentState.PointX = point & 0xFFFF;
             CurrentState.PointY = point >> 16;
         }
 
-        private void SizeOut(Queue<BigEndian<uint>> param)
+        private void SizeOut(ref RsxFifoCommand fifo)
         {
-            param.Clear();
+            fifo.ClearFifo();
         }
 
         // Sends a fragment uniform at the positions set by NV308A_POINT
-        private void Point_Color(Queue<BigEndian<uint>> param)
+        private void Point_Color(ref RsxFifoCommand fifo)
         {
             //Still needs to be figured out
 
-            int count = param.Count;
-            if (count > 4)
-            {
-                throw new ArgumentException($"[RSX] NV308A_COLOR got more than 4 parameters");
-            }
-
             uint address = OffsetToAddress((CurrentState.PointX << 2) + CurrentState.DestOffset, 0);
-            //string uniform = FragmentShaderGenerator.AddUniform(address);
 
             Span<float> values = [0.0f, 0.0f, 0.0f, 0.0f];
+            int index = 0;
 
-            for (int i = 0; i < count; i++)
+            while (!fifo.IsCompleted)
             {
-                uint raw = param.Dequeue();
+                if (index >= 4)
+                {
+                    throw new Exception("Point Color parameter >= 4");
+                }
 
                 // Reverse the swapF32_16 function
+                uint raw = fifo.ReadNextParameter();
                 raw = (raw >> 16) | (raw << 16);
-
-                values[i] = Unsafe.BitCast<uint, float>(raw);
+                values[index++] = Unsafe.BitCast<uint, float>(raw);
             }
 
-            // save the name and value to be uploaded later
+            // Save the address and value to be uploaded later
             Vector4 vector = new(values[0], values[1], values[2], values[3]);
             CurrentState.AllUniforms[address] = vector;
         }
 
-        private void BlendEnable(Queue<BigEndian<uint>> param)
+        private void BlendEnable(ref RsxFifoCommand fifo)
         {
-            bool isEnabled = param.Dequeue() != 0;
+            bool isEnabled = fifo.ReadNextParameter() != 0;
             CurrentState.BlendingEnabled = isEnabled;
             Renderer.SetBlending(CurrentState.BlendingEnabled);
         }
 
-        private void BlendFunctionSRC(Queue<BigEndian<uint>> param)
+        private void BlendFunctionSRC(ref RsxFifoCommand fifo)
         {
-            uint value = param.Dequeue();
+            uint value = fifo.ReadNextParameter();
 
             CurrentState.CurrentBlendSrcFactor = (RsxBlendFactor)(value & 0xFFFF);
             CurrentState.CurrentBlendSrcAlphaFactor = (RsxBlendFactor)(value >> 16);
@@ -1152,9 +1128,9 @@ namespace PS3Sharp.Cell.Rsx
             Renderer.SetBlendSrcFactors(CurrentState.CurrentBlendSrcFactor, CurrentState.CurrentBlendSrcAlphaFactor);
         }
 
-        private void BlendFunctionDST(Queue<BigEndian<uint>> param)
+        private void BlendFunctionDST(ref RsxFifoCommand fifo)
         {
-            uint value = param.Dequeue();
+            uint value = fifo.ReadNextParameter();
 
             CurrentState.CurrentBlendDestFactor = (RsxBlendFactor)(value & 0xFFFF);
             CurrentState.CurrentBlendDestAlphaFactor = (RsxBlendFactor)(value >> 16);
@@ -1162,9 +1138,9 @@ namespace PS3Sharp.Cell.Rsx
             Renderer.SetBlendDestFactors(CurrentState.CurrentBlendDestFactor, CurrentState.CurrentBlendDestAlphaFactor);
         }
 
-        private void BlendColor(Queue<BigEndian<uint>> param)
+        private void BlendColor(ref RsxFifoCommand fifo)
         {
-            uint color = param.Dequeue();
+            uint color = fifo.ReadNextParameter();
 
             float r = (color & 0xFF) / 255.0f;
             float g = ((color >> 8) & 0xFF) / 255.0f;
@@ -1174,39 +1150,39 @@ namespace PS3Sharp.Cell.Rsx
             Renderer.SetBlendColor(r, g, b, a);
         }
 
-        private void BlendEquation(Queue<BigEndian<uint>> param)
+        private void BlendEquation(ref RsxFifoCommand fifo)
         {
-            uint value = param.Dequeue();
+            uint value = fifo.ReadNextParameter();
             RsxBlendEquation rgb = (RsxBlendEquation)(value & 0xFFFF);
             RsxBlendEquation alpha = (RsxBlendEquation)(value >> 16);
 
             Renderer.SetBlendEquation(rgb, alpha);
         }
 
-        private void ColorLogicOPEnable(Queue<BigEndian<uint>> param)
+        private void ColorLogicOPEnable(ref RsxFifoCommand fifo)
         {
-            param.Clear();
+            fifo.ClearFifo();
         }
 
-        private void ColorLogicOP(Queue<BigEndian<uint>> param)
+        private void ColorLogicOP(ref RsxFifoCommand fifo)
         {
-            param.Clear();
+            fifo.ClearFifo();
         }
 
         // Sets texture offset
-        private void TexOffset(uint methodRegister, Queue<BigEndian<uint>> param)
+        private void TexOffset(ref RsxFifoCommand fifo)
         {
-            uint location = (methodRegister - Nv40TclTexOffset0) >> 5;
-            uint offset = param.Dequeue();
+            uint location = (fifo.CurrentCommand - Nv40TclTexOffset0) >> 5;
+            uint offset = fifo.ReadNextParameter();
 
             CurrentState.Textures[location].Offset = offset;
             //Console.WriteLine($"RSX NV40TCL_TEX_OFFSET: tex[{location}] offset = 0x{offset:X8}");
         }
 
-        private void TexFormat(uint methodRegister, Queue<BigEndian<uint>> param)
+        private void TexFormat(ref RsxFifoCommand fifo)
         {
-            uint location = (methodRegister - Nv40TclTexFormat0) >> 5;
-            uint format = param.Dequeue();
+            uint location = (fifo.CurrentCommand - Nv40TclTexFormat0) >> 5;
+            uint format = fifo.ReadNextParameter();
 
             // Texture format contains a bunch of stuff
             uint memLocation = (format & 0x3) - 1;
@@ -1214,68 +1190,68 @@ namespace PS3Sharp.Cell.Rsx
             CurrentState.Textures[location].Format = format;
         }
 
-        private void TesSwizzle(uint methodRegister, Queue<BigEndian<uint>> param)
+        private void TesSwizzle(ref RsxFifoCommand fifo)
         {
-            uint location = (methodRegister - Nv40TclTexSwizzle0) >> 5;
-            uint swzzle = param.Dequeue();
+            uint location = (fifo.CurrentCommand - Nv40TclTexSwizzle0) >> 5;
+            uint swzzle = fifo.ReadNextParameter();
             CurrentState.Textures[location].SwizzleValue = swzzle;
         }
 
-        private void TexSize0(uint methodRegister, Queue<BigEndian<uint>> param)
+        private void TexSize0(ref RsxFifoCommand fifo)
         {
-            uint location = (methodRegister - Nv40TclTexSize00) >> 5;
-            uint size = param.Dequeue();
+            uint location = (fifo.CurrentCommand - Nv40TclTexSize00) >> 5;
+            uint size = fifo.ReadNextParameter();
             uint height = size & 0xFFFF;
             uint width = (size >> 16) & 0xFFFF;
             CurrentState.Textures[location].Height = height;
             CurrentState.Textures[location].Width = width;
         }
 
-        private void TexSize1(uint methodRegister, Queue<BigEndian<uint>> param)
+        private void TexSize1(ref RsxFifoCommand fifo)
         {
-            uint location = (methodRegister - Nv40TclTexSize10) >> 2;
-            uint pitch_depth = param.Dequeue();
+            uint location = (fifo.CurrentCommand - Nv40TclTexSize10) >> 2;
+            uint pitch_depth = fifo.ReadNextParameter();
             uint pitch = pitch_depth & 0xFFFF;
             uint depth = (pitch_depth >> 20) & 0xFFF;
             CurrentState.Textures[location].Pitch = pitch;
             CurrentState.Textures[location].Depth = depth;
         }
 
-        private void TexEnable(uint methodRegister, Queue<BigEndian<uint>> param)
+        private void TexEnable(ref RsxFifoCommand fifo)
         {
-            uint location = (methodRegister - Nv40TclTexEnable0) >> 5;
-            uint value = param.Dequeue();
+            uint location = (fifo.CurrentCommand - Nv40TclTexEnable0) >> 5;
+            uint value = fifo.ReadNextParameter();
             bool isEnabled = (value >> 31) == 1;
             CurrentState.Textures[location].IsEnabled = isEnabled;
             // Console.WriteLine($"RSX NV40TCL_TEX_ENABLE {(isEnabled? "enabled" : "disabled")} tex: {location} address = 0x{CurrentState.TextureAttributes[location].Address:X8}");
         }
 
 
-        private void TexFilter(uint methodRegister, Queue<BigEndian<uint>> param)
+        private void TexFilter(ref RsxFifoCommand fifo)
         {
-            uint location = (methodRegister - Nv40TclTexFilter0) >> 5;
-            uint filter = param.Dequeue();
+            uint location = (fifo.CurrentCommand - Nv40TclTexFilter0) >> 5;
+            uint filter = fifo.ReadNextParameter();
             CurrentState.Textures[location].Filter = filter;
         }
 
-        private void TexWrap(uint methodRegister, Queue<BigEndian<uint>> param)
+        private void TexWrap(ref RsxFifoCommand fifo)
         {
-            uint location = (methodRegister - Nv40TclTexWrap0) >> 5;
-            uint wrap = param.Dequeue();
+            uint location = (fifo.CurrentCommand - Nv40TclTexWrap0) >> 5;
+            uint wrap = fifo.ReadNextParameter();
             CurrentState.Textures[location].Wrap = wrap;
         }
 
-        private void TexCacheCtl(Queue<BigEndian<uint>> param)
+        private void TexCacheCtl(ref RsxFifoCommand fifo)
         {
-            param.Clear();
+            fifo.ClearFifo();
         }
 
-        private void VertexFormat(uint methodRegister, Queue<BigEndian<uint>> param)
+        private void VertexFormat(ref RsxFifoCommand fifo)
         {
             // Verex Buffer format
-            uint location = (methodRegister - Nv40TclVtxfmt0) >> 2;
+            uint location = (fifo.CurrentCommand - Nv40TclVtxfmt0) >> 2;
 
-            uint format = param.Dequeue();
+            uint format = fifo.ReadNextParameter();
             RsxVertexFormatType type = (RsxVertexFormatType)(format & 0xF);
             uint elements = (format >> 4) & 0xF;
             uint stride = (format >> 8) & 0xFF;
@@ -1291,25 +1267,25 @@ namespace PS3Sharp.Cell.Rsx
             //Console.WriteLine($"RSX NV40TCL_VTXFMT type = {dtype} elements = {elements} stride = {stride} frequency = {frequency} isNormalized: {isNormalized} location = {location}");
         }
 
-        private void VertexBufferAddress(uint methodRegister, Queue<BigEndian<uint>> param)
+        private void VertexBufferAddress(ref RsxFifoCommand fifo)
         {   //Vertex Buffer Address
-            uint location = (methodRegister - Nv40TclVtxbufAddress0) >> 2;
-            uint offset = param.Dequeue();
+            uint location = (fifo.CurrentCommand - Nv40TclVtxbufAddress0) >> 2;
+            uint offset = fifo.ReadNextParameter();
             uint isEA = offset >> 31;
             CurrentState.VertexBuffers[location].BufferAddress = OffsetToAddress(offset & 0x7FFFFFFF, isEA);
 
             //Console.WriteLine($"RSX NV40TCL_VTXBUF_ADDRESS location = {location} - offset = 0x{offset:X8} address = 0x{CurrentState.VertexAttributes[location].BufferAddress:X}");
         }
 
-        private void VertexImmediate4F(uint methodRegister, Queue<BigEndian<uint>> param)
+        private void VertexImmediate4F(ref RsxFifoCommand fifo)
         {
-            uint location = (methodRegister - Nv40TclVtxAttr4f0) >> 4;
+            uint location = (fifo.CurrentCommand - Nv40TclVtxAttr4f0) >> 4;
 
             // Assuming that X, Y, Z, W are always provided. Othwerise we need to split this into 4 commands.
-            float x = Unsafe.BitCast<uint, float>(param.Dequeue());
-            float y = Unsafe.BitCast<uint, float>(param.Dequeue());
-            float z = Unsafe.BitCast<uint, float>(param.Dequeue());
-            float w = Unsafe.BitCast<uint, float>(param.Dequeue());
+            float x = Unsafe.BitCast<uint, float>(fifo.ReadNextParameter());
+            float y = Unsafe.BitCast<uint, float>(fifo.ReadNextParameter());
+            float z = Unsafe.BitCast<uint, float>(fifo.ReadNextParameter());
+            float w = Unsafe.BitCast<uint, float>(fifo.ReadNextParameter());
 
             //CurrentState.VertexBuffers[location].NumberOfElements = 4; // vec4
             //CurrentState.VertexBuffers[location].AttribType = RsxVertexFormatType.Float32;
@@ -1323,13 +1299,13 @@ namespace PS3Sharp.Cell.Rsx
             //Console.WriteLine($"vertex buffer {location} imm: ({x}. {y}, {z}, {w})");
         }
 
-        private void VertexImmediate2F(uint methodRegister, Queue<BigEndian<uint>> param)
+        private void VertexImmediate2F(ref RsxFifoCommand fifo)
         {
-            uint location = (methodRegister - Nv40TclVtxAttr2f0) >> 3;
+            uint location = (fifo.CurrentCommand - Nv40TclVtxAttr2f0) >> 3;
 
             // Assuming that X, Y are always provided. Othwerise we need to split this into 2 commands.
-            float x = Unsafe.BitCast<uint, float>(param.Dequeue());
-            float y = Unsafe.BitCast<uint, float>(param.Dequeue());
+            float x = Unsafe.BitCast<uint, float>(fifo.ReadNextParameter());
+            float y = Unsafe.BitCast<uint, float>(fifo.ReadNextParameter());
 
             //CurrentState.VertexBuffers[location].NumberOfElements = 2; // vec2
             //CurrentState.VertexBuffers[location].AttribType = RsxVertexFormatType.Float32;       
@@ -1339,10 +1315,10 @@ namespace PS3Sharp.Cell.Rsx
             //CurrentState.VertexBuffers[location].ImmediateData.Add(y);
         }
 
-        private void IndexBatchOffset(Queue<BigEndian<uint>> param)
+        private void IndexBatchOffset(ref RsxFifoCommand fifo)
         {
-            uint offset = param.Dequeue();
-            uint loc_type = param.Dequeue();
+            uint offset = fifo.ReadNextParameter();
+            uint loc_type = fifo.ReadNextParameter();
 
             uint loc = loc_type & 0xF;
             RsxIndexArrayType type = (RsxIndexArrayType)(loc_type >> 4);
@@ -1353,11 +1329,11 @@ namespace PS3Sharp.Cell.Rsx
             //Console.WriteLine($"RSX NV40TCL_VB_INDEX_BATCH_OFFSET param_count = {command.MethodCount} offset = {offset:X} loc = {loc:X} type = {type:X} ");
         }
 
-        private void BeginEnd(Queue<BigEndian<uint>> param)
+        private void BeginEnd(ref RsxFifoCommand fifo)
         {
             // TODO: figure out immediate mode
 
-            uint mode = param.Dequeue();
+            uint mode = fifo.ReadNextParameter();
             CurrentState.Begin = mode != 0;
             CurrentState.BeginMode = (RsxPrimitive)mode;
 
@@ -1373,16 +1349,16 @@ namespace PS3Sharp.Cell.Rsx
             //Console.WriteLine($"[RSX] TODO NV40TCL_BEGIN_END Begin = {CurrentState.Begin} Mode = {CurrentState.BeginMode}");
         }
 
-        private void IndexBatchDraw(Queue<BigEndian<uint>> param)
+        private void IndexBatchDraw(ref RsxFifoCommand fifo)
         {
             // Draw indexed is mapped to GL DrawElements
             // Each param is a draw call
 
             CurrentState.IndexArray.Reset();
 
-            while (param.Count > 0)
+            while (!fifo.IsCompleted)
             {
-                uint info = param.Dequeue();
+                uint info = fifo.ReadNextParameter();
                 uint startIndex = info & 0xFFFFFF;
                 uint indicesCount = (info >> 24) + 1;
                 CurrentState.IndexArray.AppendIndexArray(startIndex, indicesCount);
@@ -1404,16 +1380,14 @@ namespace PS3Sharp.Cell.Rsx
             //Console.WriteLine($"RSX NV40TCL_VB_INDEX_BATCH_DRAW count = {indicesTotalCount}");
         }
 
-        private void VertexBatchDraw(Queue<BigEndian<uint>> param)
+        private void VertexBatchDraw(ref RsxFifoCommand fifo)
         {
-            int count = param.Count;
-
             //Console.WriteLine($"[RSX] Draw arrays command count = {count}");
             RsxPrimitive mode = CurrentState.BeginMode;
 
-            for (int i = 0; i < count; i++)
+            while (!fifo.IsCompleted)
             {
-                uint drawCall = param.Dequeue();
+                uint drawCall = fifo.ReadNextParameter();
                 uint start = drawCall & 0xFFFFFF;
                 uint vertexCount = (drawCall >> 24) + 1;
                 SetupRenderer(vertexCount, start);
