@@ -14,9 +14,9 @@ namespace PS3Sharp.Cell.Rsx
             private int _currentIndex;
             private bool _isCleared;
 
-            internal RsxCommand BaseCommand { get; }
+            internal readonly RsxCommand BaseCommand { get; }
+            internal readonly int ParameterCount { get; }
             internal NvCommand CurrentCommand { get; private set; }
-            internal int ParameterCount { get; }
 
             internal readonly bool IsCompleted => _currentIndex >= ParameterCount || _isCleared;
 
