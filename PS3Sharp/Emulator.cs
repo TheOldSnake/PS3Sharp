@@ -40,7 +40,7 @@ namespace PS3Sharp
             _rsxSubSystem         = new(_threadManager, _memoryManager, _fileSystemManager);
             _cellPad              = new(_memoryManager, _rsxSubSystem.Widnow.JoystickReader);
             _cellGame             = new(_memoryManager, _fileSystemManager);
-            _lv2SyscallDispatcher = new(_prxManager, _modulePatcher, _threadManager, _memoryManager, _fileSystemManager, _rsxSubSystem.GCM, _cellPad, _cellGame);
+            _lv2SyscallDispatcher = new(_prxManager, _modulePatcher, _threadManager, _memoryManager, _fileSystemManager, _rsxSubSystem.Gcm, _cellPad, _cellGame);
         }
 
         internal void RunEmulator()
