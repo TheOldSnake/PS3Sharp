@@ -10,21 +10,12 @@ namespace PS3Sharp.Cell.Rsx
     {
         internal void HandleInstruction(RsxCommand command, ref CellGcmCtrlRegister ctrl)
         {
-            // Load parameters
-            uint parameterAddress = _cellGcmSys.IoToEa(ctrl.Get);
-            int parameterCount = (int)command.MethodCount;
-            Span<uint> parameters = parameterCount < 64 ? stackalloc uint[parameterCount] : new uint[parameterCount];
-
-            for (int i = 0; i < parameterCount; i++)
-            {
-                parameters[i] = _memoryManager.Read<BigEndian<uint>>(parameterAddress + (uint)(i * 4));
-            }
-
             // Create a fifo command
-            RsxFifoCommand fifo = new(command, parameters);
+            uint parameterAddress = _cellGcmSys.IoToEa(ctrl.Get);
+            RsxFifoCommand fifo = new(command, parameterAddress, _memoryManager);
 
             // Update get
-            ctrl.Get += (uint)parameterCount * 4;
+            ctrl.Get += command.MethodCount * 4;
 
             // TODO: Lookup table
             while (!fifo.IsCompleted)
