@@ -378,7 +378,7 @@ namespace PS3Sharp.OS.Modules
             }
 
             // Inject a flip command
-            uint flipCommand = GcmFlipCommand | (1 << RsxCommand.RsxMethodCountShift); // 1 Argument
+            uint flipCommand = (int)NvCommand.GcmFlip | (1 << RsxCommand.RsxMethodCountShift); // 1 Argument
             _memoryManager.Write<BigEndian<uint>>(ctx.Current, flipCommand);
             _memoryManager.Write<BigEndian<uint>>(ctx.Current + 4, bufferId);
             ctx.Current += 8;

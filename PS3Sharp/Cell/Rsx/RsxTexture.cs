@@ -47,12 +47,12 @@ namespace PS3Sharp.Cell.Rsx
         internal TextureCacheKey CacheKey { get; set; } = new();
 
         internal RsxSwizzle Swizzle => GetSwizzle();
-        internal uint PixelFormatValue => Format & 0x00001F00;
+        internal RsxTextureFormat PixelFormatValue => (RsxTextureFormat)(Format & 0x00001F00);
         internal bool IsSurface => rsx.AddressIsSurface(Address);
         internal bool IsCompressed => 
-            PixelFormatValue == Nv40TclTexFormatFormatDxt1 ||
-            PixelFormatValue == Nv40TclTexFormatFormatDxt3 || 
-            PixelFormatValue == Nv40TclTexFormatFormatDxt5;
+            PixelFormatValue == RsxTextureFormat.Dxt1 ||
+            PixelFormatValue == RsxTextureFormat.Dxt3 || 
+            PixelFormatValue == RsxTextureFormat.Dxt5;
 
         internal int BytesPerPixel => GetBytesPerPixel();
 
@@ -81,7 +81,7 @@ namespace PS3Sharp.Cell.Rsx
 
         private RsxSwizzle GetSwizzle()
         {
-            uint pixelFormat = PixelFormatValue;
+            RsxTextureFormat pixelFormat = PixelFormatValue;
             int swizzle = (int)SwizzleValue;
 
             // the encoding index here is reversed (WZYX)
@@ -99,7 +99,7 @@ namespace PS3Sharp.Cell.Rsx
 
             // CELL_GCM_TEXTURE_B8 is a single channel format,
             // we use the RED channel for all of them
-            if (pixelFormat == Nv40TclTexFormatFormatL8)
+            if (pixelFormat == RsxTextureFormat.L8)
             {
                 return new RsxSwizzle 
                 {
@@ -111,7 +111,7 @@ namespace PS3Sharp.Cell.Rsx
             }
 
             // NV40TCL_TEX_FORMAT_FORMAT_G8B8 
-            if (pixelFormat == Nv40TclTexFormatFormatG8b8)
+            if (pixelFormat == RsxTextureFormat.G8b8)
             {
                 return new RsxSwizzle 
                 {
@@ -124,7 +124,7 @@ namespace PS3Sharp.Cell.Rsx
 
             // TODO: Handle more special cases
 
-            if (pixelFormat == Nv40TclTexFormatFormatA8r8g8b8 && !IsSurface)
+            if (pixelFormat == RsxTextureFormat.A8r8g8b8 && !IsSurface)
             {
                 // For A8R8G8B8 mode we used BGRA which sets the color channels correctly
                 // We have to reverse the swizzle lookup because our tabel is ARGB, but the indexer is BRGA
@@ -152,10 +152,10 @@ namespace PS3Sharp.Cell.Rsx
         {
             return PixelFormatValue switch
             {
-                Nv40TclTexFormatFormatA8r8g8b8 => 4,
-                Nv40TclTexFormatFormatR5g6b5 => 2,
-                Nv40TclTexFormatFormatG8b8 => 2,
-                Nv40TclTexFormatFormatL8 => 1,
+                RsxTextureFormat.A8r8g8b8 => 4,
+                RsxTextureFormat.R5g6b5 => 2,
+                RsxTextureFormat.G8b8 => 2,
+                RsxTextureFormat.L8 => 1,
                 _ => throw new NotImplementedException($"[RSX] TODO: Texture Format = 0x{PixelFormatValue:X8}"),
             };
         }
@@ -173,9 +173,9 @@ namespace PS3Sharp.Cell.Rsx
 
             int bytesPerBlock = PixelFormatValue switch
             {
-                Nv40TclTexFormatFormatDxt1 => 8,
-                Nv40TclTexFormatFormatDxt3 => 16,
-                Nv40TclTexFormatFormatDxt5 => 16,
+                RsxTextureFormat.Dxt1 => 8,
+                RsxTextureFormat.Dxt3 => 16,
+                RsxTextureFormat.Dxt5 => 16,
                 _ => throw new Exception($"Texture format 0x{PixelFormatValue:X8} is not compressed"),
             };
 

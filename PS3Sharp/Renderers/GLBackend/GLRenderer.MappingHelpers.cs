@@ -40,15 +40,15 @@ namespace PS3Sharp.Renderers.GLBackend
         {
             return vertexBuffer.AttribType switch
             {
-                RsxVertexFormatType.NormalizedSigned16  => VertexAttribPointerType.Short,
-                RsxVertexFormatType.Float32             => VertexAttribPointerType.Float,
-                RsxVertexFormatType.Float16             => VertexAttribPointerType.HalfFloat,
-                RsxVertexFormatType.NormalizedUnsigned8 => VertexAttribPointerType.UnsignedByte,
-                RsxVertexFormatType.Signed16            => VertexAttribPointerType.Short,
-                RsxVertexFormatType.Unsigned8           => VertexAttribPointerType.UnsignedByte,
-                RsxVertexFormatType.Compressed32        => VertexAttribPointerType.UnsignedInt10F11F11FRev,
+                RsxVertexFormat.NormalizedSigned16  => VertexAttribPointerType.Short,
+                RsxVertexFormat.Float32             => VertexAttribPointerType.Float,
+                RsxVertexFormat.Float16             => VertexAttribPointerType.HalfFloat,
+                RsxVertexFormat.NormalizedUnsigned8 => VertexAttribPointerType.UnsignedByte,
+                RsxVertexFormat.Signed16            => VertexAttribPointerType.Short,
+                RsxVertexFormat.Unsigned8           => VertexAttribPointerType.UnsignedByte,
+                RsxVertexFormat.Compressed32        => VertexAttribPointerType.UnsignedInt10F11F11FRev,
 
-                RsxVertexFormatType.Undefined           => throw new InvalidDataException($"Undefined vertex attribute type"),
+                RsxVertexFormat.Undefined           => throw new InvalidDataException($"Undefined vertex attribute type"),
 
                 _ => throw new NotImplementedException($"Unknown vertex attribute type: {vertexBuffer.AttribType}")
             };
@@ -59,13 +59,13 @@ namespace PS3Sharp.Renderers.GLBackend
         {
             return texture.PixelFormatValue switch
             {
-                Nv40TclTexFormatFormatA8r8g8b8 => PixelInternalFormat.Rgba8,
-                Nv40TclTexFormatFormatR5g6b5   => (PixelInternalFormat)All.Rgb565,
-                Nv40TclTexFormatFormatG8b8     => PixelInternalFormat.Rg8,
-                Nv40TclTexFormatFormatL8       => PixelInternalFormat.R8,
-                Nv40TclTexFormatFormatDxt1     => PixelInternalFormat.CompressedRgbaS3tcDxt1Ext,
-                Nv40TclTexFormatFormatDxt3     => PixelInternalFormat.CompressedRgbaS3tcDxt3Ext,
-                Nv40TclTexFormatFormatDxt5     => PixelInternalFormat.CompressedRgbaS3tcDxt5Ext,
+                RsxTextureFormat.A8r8g8b8 => PixelInternalFormat.Rgba8,
+                RsxTextureFormat.R5g6b5   => (PixelInternalFormat)All.Rgb565,
+                RsxTextureFormat.G8b8     => PixelInternalFormat.Rg8,
+                RsxTextureFormat.L8       => PixelInternalFormat.R8,
+                RsxTextureFormat.Dxt1     => PixelInternalFormat.CompressedRgbaS3tcDxt1Ext,
+                RsxTextureFormat.Dxt3     => PixelInternalFormat.CompressedRgbaS3tcDxt3Ext,
+                RsxTextureFormat.Dxt5     => PixelInternalFormat.CompressedRgbaS3tcDxt5Ext,
                 _ => throw new NotImplementedException($"TODO: Texture Format = 0x{texture.PixelFormatValue:X8}"),
             };
         }
@@ -76,9 +76,9 @@ namespace PS3Sharp.Renderers.GLBackend
 
             return texture.PixelFormatValue switch
             {
-                Nv40TclTexFormatFormatDxt1 => InternalFormat.CompressedRgbaS3tcDxt1Ext, // CELL_GCM_TEXTURE_DXT1 - used by LBP and gta sa
-                Nv40TclTexFormatFormatDxt3 => InternalFormat.CompressedRgbaS3tcDxt3Ext, // CELL_GCM_TEXTURE_DXT3 - used by gta sa
-                Nv40TclTexFormatFormatDxt5 => InternalFormat.CompressedRgbaS3tcDxt5Ext, // CELL_GCM_TEXTURE_DXT3 - used by gta sa
+                RsxTextureFormat.Dxt1 => InternalFormat.CompressedRgbaS3tcDxt1Ext, // CELL_GCM_TEXTURE_DXT1 - used by LBP and gta sa
+                RsxTextureFormat.Dxt3 => InternalFormat.CompressedRgbaS3tcDxt3Ext, // CELL_GCM_TEXTURE_DXT3 - used by gta sa
+                RsxTextureFormat.Dxt5 => InternalFormat.CompressedRgbaS3tcDxt5Ext, // CELL_GCM_TEXTURE_DXT3 - used by gta sa
                 _ => throw new NotImplementedException($"[RSX] TODO: Texture Compressed Format = 0x{texture.PixelFormatValue:X8}"),
             };
         }
@@ -87,13 +87,13 @@ namespace PS3Sharp.Renderers.GLBackend
         {
             return texture.PixelFormatValue switch
             {
-                Nv40TclTexFormatFormatA8r8g8b8 => PixelFormat.Bgra,// ARGB in big endian == BGRA
-                Nv40TclTexFormatFormatR5g6b5   => PixelFormat.Rgb,
-                Nv40TclTexFormatFormatG8b8     => PixelFormat.Rg,
-                Nv40TclTexFormatFormatL8       => PixelFormat.Red,
-                Nv40TclTexFormatFormatDxt1     => PixelFormat.Rgba,
-                Nv40TclTexFormatFormatDxt3     => PixelFormat.Rgba,
-                Nv40TclTexFormatFormatDxt5     => PixelFormat.Rgba,
+                RsxTextureFormat.A8r8g8b8 => PixelFormat.Bgra,// ARGB in big endian == BGRA
+                RsxTextureFormat.R5g6b5   => PixelFormat.Rgb,
+                RsxTextureFormat.G8b8     => PixelFormat.Rg,
+                RsxTextureFormat.L8       => PixelFormat.Red,
+                RsxTextureFormat.Dxt1     => PixelFormat.Rgba,
+                RsxTextureFormat.Dxt3     => PixelFormat.Rgba,
+                RsxTextureFormat.Dxt5     => PixelFormat.Rgba,
                 _ => throw new NotImplementedException($"[RSX] TODO: Texture Format = 0x{texture.PixelFormatValue:X8}"),
             };
         }
@@ -102,7 +102,7 @@ namespace PS3Sharp.Renderers.GLBackend
         {
             return texture.PixelFormatValue switch
             {
-                Nv40TclTexFormatFormatR5g6b5 => PixelType.UnsignedShort565,
+                RsxTextureFormat.R5g6b5 => PixelType.UnsignedShort565,
                 _ => PixelType.UnsignedByte,
             };
         }

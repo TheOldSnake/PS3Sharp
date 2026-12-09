@@ -10,7 +10,7 @@ namespace PS3Sharp.Cell.Rsx
     internal sealed class RsxVertexBuffer
     {
         // Dictionary key
-        internal readonly record struct VertexCacheKey(uint Address, RsxVertexFormatType Type, uint NumberOfElements, uint Stride, ulong Hash);
+        internal readonly record struct VertexCacheKey(uint Address, RsxVertexFormat Type, uint NumberOfElements, uint Stride, ulong Hash);
 
         private readonly MemoryManager _memoryManager;
 
@@ -21,11 +21,11 @@ namespace PS3Sharp.Cell.Rsx
         // Attributes 
         internal bool IsEnabled { get; set; }
         internal uint BufferAddress { get; set; }
-        internal RsxVertexFormatType AttribType { get; set; }
+        internal RsxVertexFormat AttribType { get; set; }
         internal uint NumberOfElements { get; set; }
         internal uint Stride { get; set; }
         internal bool IsNormalized { get; set; }
-        internal bool IsCompressed => AttribType == RsxVertexFormatType.Compressed32;
+        internal bool IsCompressed => AttribType == RsxVertexFormat.Compressed32;
 
         // This will return the last vertex data if no fetch happened
         internal ReadOnlySpan<byte> Data => _data.AsSpan(0, _lastSize);                              
@@ -44,7 +44,7 @@ namespace PS3Sharp.Cell.Rsx
 
         internal void FetchVertexData(uint vertexCount, uint startOffset)
         {
-            if (AttribType == RsxVertexFormatType.Compressed32)
+            if (AttribType == RsxVertexFormat.Compressed32)
             {
                 FetchCompressedVertexBufferData(vertexCount, startOffset);
             }
@@ -52,22 +52,22 @@ namespace PS3Sharp.Cell.Rsx
             {
                 switch (AttribType)
                 {
-                    case RsxVertexFormatType.NormalizedSigned16:
-                    case RsxVertexFormatType.Float16:
-                    case RsxVertexFormatType.Signed16:
+                    case RsxVertexFormat.NormalizedSigned16:
+                    case RsxVertexFormat.Float16:
+                    case RsxVertexFormat.Signed16:
                         FetchVertexBufferData<ushort>(vertexCount, startOffset);
                         break;
 
-                    case RsxVertexFormatType.Float32:
+                    case RsxVertexFormat.Float32:
                         FetchVertexBufferData<float>(vertexCount, startOffset);
                         break;
 
-                    case RsxVertexFormatType.NormalizedUnsigned8:
-                    case RsxVertexFormatType.Unsigned8:
+                    case RsxVertexFormat.NormalizedUnsigned8:
+                    case RsxVertexFormat.Unsigned8:
                         FetchVertexBufferData<byte>(vertexCount, startOffset);
                         break;
 
-                    case RsxVertexFormatType.Undefined:
+                    case RsxVertexFormat.Undefined:
                         throw new InvalidOperationException($"[RSX] Undefined AttribType");
 
                     default:
@@ -82,15 +82,15 @@ namespace PS3Sharp.Cell.Rsx
         {
             return AttribType switch
             {
-                RsxVertexFormatType.NormalizedSigned16 => 2,
-                RsxVertexFormatType.Float32 => 4,
-                RsxVertexFormatType.Float16 => 2,
-                RsxVertexFormatType.NormalizedUnsigned8 => 1,
-                RsxVertexFormatType.Signed16 => 2,
-                RsxVertexFormatType.Compressed32 => 4,
-                RsxVertexFormatType.Unsigned8 => 1,
+                RsxVertexFormat.NormalizedSigned16 => 2,
+                RsxVertexFormat.Float32 => 4,
+                RsxVertexFormat.Float16 => 2,
+                RsxVertexFormat.NormalizedUnsigned8 => 1,
+                RsxVertexFormat.Signed16 => 2,
+                RsxVertexFormat.Compressed32 => 4,
+                RsxVertexFormat.Unsigned8 => 1,
 
-                RsxVertexFormatType.Undefined => throw new InvalidOperationException($"[RSX] Undefined AttribType"),
+                RsxVertexFormat.Undefined => throw new InvalidOperationException($"[RSX] Undefined AttribType"),
                 _=> throw new NotImplementedException($"[RSX] Unhandled AttribType: {AttribType}"),
             };
         }

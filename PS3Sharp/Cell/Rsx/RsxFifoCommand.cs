@@ -1,5 +1,6 @@
 ﻿using PS3Sharp.Common;
 using PS3Sharp.GuestMemory;
+using static PS3Sharp.Cell.Rsx.RsxConstants;
 
 namespace PS3Sharp.Cell.Rsx
 {
@@ -14,7 +15,7 @@ namespace PS3Sharp.Cell.Rsx
             private bool _isCleared;
 
             internal RsxCommand BaseCommand { get; }
-            internal int CurrentCommand { get; private set; }
+            internal NvCommand CurrentCommand { get; private set; }
             internal int ParameterCount { get; }
 
             internal readonly bool IsCompleted => _currentIndex >= ParameterCount || _isCleared;
