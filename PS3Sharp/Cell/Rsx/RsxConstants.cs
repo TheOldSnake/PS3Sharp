@@ -92,7 +92,7 @@
 
         // Nv commands
 
-        internal enum NvCommand
+        internal enum NvCommand : int
         {
              Nv40TclNop = 0x00000100,
              Nv40TclVtxCacheInvalidate = 0x00001714,
