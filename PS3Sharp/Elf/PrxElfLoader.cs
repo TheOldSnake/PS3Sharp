@@ -5,7 +5,7 @@ using static PS3Sharp.Elf.ElfDefinitions;
 
 namespace PS3Sharp.Elf
 {
-    internal sealed class PRXElfLoader : ElfLoader
+    internal sealed class PrxElfLoader : ElfLoader
     {
         // Custom struct - not from ELF spec
         internal struct LoadedPRXSegment

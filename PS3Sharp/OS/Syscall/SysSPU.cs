@@ -4,7 +4,7 @@ using PS3Sharp.Cell.Spu;
 using PS3Sharp.Common;
 using PS3Sharp.Elf;
 using PS3Sharp.GuestMemory;
-using PS3Sharp.OS.LV2;
+using PS3Sharp.OS.Lv2;
 using System.Collections.Concurrent;
 using System.Diagnostics.CodeAnalysis;
 using System.Runtime.CompilerServices;
@@ -89,7 +89,7 @@ namespace PS3Sharp.OS.Syscall
         private readonly SysEvent _sysEvent;
 
         private readonly SpuElfLoader _elfLoader = new();
-        private readonly ConcurrentDictionary<uint, LV2SpuThreadGroup> _spuThreadGroupes = new();
+        private readonly ConcurrentDictionary<uint, Lv2SpuThreadGroup> _spuThreadGroupes = new();
 
         private int _maxUsableSpu = 6;
         private int _maxRawSpu = 0;
@@ -162,7 +162,7 @@ namespace PS3Sharp.OS.Syscall
             GuestPtr<SysSpuThreadGroupAttribute> attribPtr = ppu.ReadArg<GuestPtr<SysSpuThreadGroupAttribute>>(Arg3);
 
             // Create the thread group
-            LV2SpuThreadGroup group = new(_threadManager, _memoryManager, attribPtr, num, prio);
+            Lv2SpuThreadGroup group = new(_threadManager, _memoryManager, attribPtr, num, prio);
             AddSpuThreadGroup(group);
             _memoryManager.Write<BigEndian<uint>>(idPtr, group.Handle);
 
@@ -181,7 +181,7 @@ namespace PS3Sharp.OS.Syscall
             GuestPtr<SysSpuThreadArgument> argPtr = ppu.ReadArg<GuestPtr<SysSpuThreadArgument>>(Arg5);
 
             // there is a lot more checks and errors to be added
-            if (!TryGetSpuThreadGroup(groupId, out LV2SpuThreadGroup? threadGroup))
+            if (!TryGetSpuThreadGroup(groupId, out Lv2SpuThreadGroup? threadGroup))
             {
                 return CellESrch;
             }
@@ -201,7 +201,7 @@ namespace PS3Sharp.OS.Syscall
         {
             uint groupId = ppu.ReadArg<uint>(Arg0);
 
-            if (!TryGetSpuThreadGroup(groupId, out LV2SpuThreadGroup? threadGroup))
+            if (!TryGetSpuThreadGroup(groupId, out Lv2SpuThreadGroup? threadGroup))
             {
                 return CellESrch;
             }
@@ -219,7 +219,7 @@ namespace PS3Sharp.OS.Syscall
             GuestPtr<BigEndian<int>> causePtr = ppu.ReadArg<GuestPtr<BigEndian<int>>>(Arg1);
             GuestPtr<BigEndian<int>> statusPtr = ppu.ReadArg<GuestPtr<BigEndian<int>>>(Arg2);
 
-            if (TryGetSpuThreadGroup(groupId, out LV2SpuThreadGroup? group))
+            if (TryGetSpuThreadGroup(groupId, out Lv2SpuThreadGroup? group))
             {
                 group.JoinGroup();
                 _memoryManager.Write<BigEndian<int>>(causePtr, SysSpuThreadGroupJoinGroupExit);
@@ -238,12 +238,12 @@ namespace PS3Sharp.OS.Syscall
             ulong req = ppu.ReadArg<ulong>(Arg2);                        // port bits
             GuestPtr<byte> spup_ptr = ppu.ReadArg<GuestPtr<byte>>(Arg3); // chosen port 
 
-            if (!TryGetSpuThreadGroup(groupId, out LV2SpuThreadGroup? threadGroup))
+            if (!TryGetSpuThreadGroup(groupId, out Lv2SpuThreadGroup? threadGroup))
             {
                 return CellESrch;
             }
 
-            if (!_sysEvent.TryGetEventQueueByID(equeueId, out LV2EventQueue? equeue))
+            if (!_sysEvent.TryGetEventQueueByID(equeueId, out Lv2EventQueue? equeue))
             {
                 return CellESrch;
             }
@@ -311,12 +311,12 @@ namespace PS3Sharp.OS.Syscall
             uint equeueId = ppu.ReadArg<uint>(Arg1);
             uint eventType = ppu.ReadArg<uint>(Arg2);
 
-            if (!TryGetSpuThreadGroup(groupId, out LV2SpuThreadGroup? group))
+            if (!TryGetSpuThreadGroup(groupId, out Lv2SpuThreadGroup? group))
             {
                 return CellESrch;
             }
 
-            if (!_sysEvent.TryGetEventQueueByID(equeueId, out LV2EventQueue? eventQueue))
+            if (!_sysEvent.TryGetEventQueueByID(equeueId, out Lv2EventQueue? eventQueue))
             {
                 return CellESrch;
             }
@@ -358,7 +358,7 @@ namespace PS3Sharp.OS.Syscall
                 return CellESrch;
             }
 
-            if (!_sysEvent.TryGetEventQueueByID(equeueId, out LV2EventQueue? equeue))
+            if (!_sysEvent.TryGetEventQueueByID(equeueId, out Lv2EventQueue? equeue))
             {
                 return CellESrch;
             }
@@ -369,9 +369,9 @@ namespace PS3Sharp.OS.Syscall
             return CellOk;
         }
 
-        internal bool TryGetSpuThreadGroup(uint handle, [NotNullWhen(true)] out LV2SpuThreadGroup? group) => _spuThreadGroupes.TryGetValue(handle, out group);
+        internal bool TryGetSpuThreadGroup(uint handle, [NotNullWhen(true)] out Lv2SpuThreadGroup? group) => _spuThreadGroupes.TryGetValue(handle, out group);
 
-        private void AddSpuThreadGroup(LV2SpuThreadGroup group)
+        private void AddSpuThreadGroup(Lv2SpuThreadGroup group)
         {
             if (!_spuThreadGroupes.TryAdd(group.Handle, group))
             {

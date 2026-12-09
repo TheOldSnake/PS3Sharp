@@ -2,9 +2,9 @@ using PS3Sharp.Cell.Ppu;
 using PS3Sharp.GuestMemory;
 using static PS3Sharp.Cell.ErrorCode;
 
-namespace PS3Sharp.OS.LV2
+namespace PS3Sharp.OS.Lv2
 {
-    internal sealed class LV2EventFlag
+    internal sealed class Lv2EventFlag
     {
         internal enum SysEventFlagMode : uint
         {
@@ -22,7 +22,7 @@ namespace PS3Sharp.OS.LV2
 
         // Can we implement this class without Monitor?
 
-        internal LV2EventFlag(ulong initialValue, MemoryManager memoryManager)
+        internal Lv2EventFlag(ulong initialValue, MemoryManager memoryManager)
         {
             _value = initialValue;
             _memoryManager = memoryManager;

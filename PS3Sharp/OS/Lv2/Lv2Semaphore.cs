@@ -5,9 +5,9 @@ using PS3Sharp.GuestMemory;
 using System.Runtime.InteropServices;
 using static PS3Sharp.Cell.ErrorCode;
 
-namespace PS3Sharp.OS.LV2
+namespace PS3Sharp.OS.Lv2
 {
-    internal sealed class LV2Semaphore
+    internal sealed class Lv2Semaphore
     {
 
         [StructLayout(LayoutKind.Sequential)]
@@ -28,7 +28,7 @@ namespace PS3Sharp.OS.LV2
 
         internal uint Handle { get; }
 
-        internal LV2Semaphore(int initialCount, int maxCount, SysSemaphoreAttribute attribute, MemoryManager memoryManager)
+        internal Lv2Semaphore(int initialCount, int maxCount, SysSemaphoreAttribute attribute, MemoryManager memoryManager)
         {
             _semaphore = new SemaphoreSlim(initialCount, maxCount);
             _attribute = attribute;

@@ -30,7 +30,7 @@ namespace PS3Sharp.OS.Modules
             0x00010000
         ];
 
-        internal const uint RSXCallbackSysID = 0x4C4C;
+        internal const uint RSXCallbackSysId = 0x4C4C;
         internal const uint DefaultSegmentWordSize = 0x2000;
         internal const uint CommandBufferSize = 32 * 1024;
         internal const uint DefaultCommandWordSize = 0x20000;
@@ -186,7 +186,7 @@ namespace PS3Sharp.OS.Modules
 
         internal MemoryManager.MemoryBlock CreateRSXCallback()
         {
-            const uint li = 0x39600000 | RSXCallbackSysID;       //li r11, RSXCallbackSysID
+            const uint li = 0x39600000 | RSXCallbackSysId;       //li r11, RSXCallbackSysID
             const uint sc = 0x44000002;                          //syscall
             const uint blr = 0x4e800020;                         //return
             const uint totalInstructions = 4;

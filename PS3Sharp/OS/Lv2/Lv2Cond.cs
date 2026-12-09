@@ -6,9 +6,9 @@ using System.Collections.Concurrent;
 using System.Runtime.InteropServices;
 using static PS3Sharp.Cell.ErrorCode;
 
-namespace PS3Sharp.OS.LV2
+namespace PS3Sharp.OS.Lv2
 {
-    internal sealed class LV2Cond
+    internal sealed class Lv2Cond
     {
         [StructLayout(LayoutKind.Sequential)]
         internal struct SysCondAttribute : IPS3Struct
@@ -20,16 +20,16 @@ namespace PS3Sharp.OS.LV2
         }
 
         // Static mapping of ppu -> LV2CondWaiter
-        private static readonly ConcurrentDictionary<uint, LV2CondWaiter> _ppuThreadsCondWaiters = []; 
+        private static readonly ConcurrentDictionary<uint, Lv2CondWaiter> _ppuThreadsCondWaiters = []; 
 
         private readonly MemoryManager _memoryManager;
         private readonly SysCondAttribute _attribute;
-        private readonly LV2Mutex _mutex;
-        private readonly List<LV2CondWaiter> _waiters = []; // Current waiters list
+        private readonly Lv2Mutex _mutex;
+        private readonly List<Lv2CondWaiter> _waiters = []; // Current waiters list
 
         internal uint Handle { get; }
 
-        internal LV2Cond(SysCondAttribute attribute, LV2Mutex mutex, MemoryManager memoryManager)
+        internal Lv2Cond(SysCondAttribute attribute, Lv2Mutex mutex, MemoryManager memoryManager)
         {
             _attribute = attribute;
             _mutex = mutex;
@@ -45,7 +45,7 @@ namespace PS3Sharp.OS.LV2
             }
 
             // Add the thread to the wait list
-            LV2CondWaiter waiter = GetThreadCondWaiter(ppu.ThreadID);
+            Lv2CondWaiter waiter = GetThreadCondWaiter(ppu.ThreadID);
 
             lock (_waiters)
             {
@@ -90,7 +90,7 @@ namespace PS3Sharp.OS.LV2
         {
             lock (_waiters)
             {
-                LV2CondWaiter? waiter = _waiters.FirstOrDefault();
+                Lv2CondWaiter? waiter = _waiters.FirstOrDefault();
                 waiter?.Event.Set();
             }
 
@@ -101,7 +101,7 @@ namespace PS3Sharp.OS.LV2
         {
             lock (_waiters)
             {
-                foreach (LV2CondWaiter? waiter in _waiters)
+                foreach (Lv2CondWaiter? waiter in _waiters)
                 {
                     waiter.Event.Set();
                 }
@@ -112,7 +112,7 @@ namespace PS3Sharp.OS.LV2
 
         internal ulong SignalTo(uint waiterID)
         {
-            LV2CondWaiter? waiter;
+            Lv2CondWaiter? waiter;
 
             lock (_waiters)
             {
@@ -123,7 +123,7 @@ namespace PS3Sharp.OS.LV2
             return CellOk;
         }
 
-        private bool InterruptableWait(PpuThread ppu, LV2CondWaiter waiter)
+        private bool InterruptableWait(PpuThread ppu, Lv2CondWaiter waiter)
         {
             // Return true if the event was signaled, false if the thread was interrupted
             while (true)
@@ -144,16 +144,16 @@ namespace PS3Sharp.OS.LV2
             }
         }
 
-        private static LV2CondWaiter GetThreadCondWaiter(uint threadID)
+        private static Lv2CondWaiter GetThreadCondWaiter(uint threadID)
         {
             // Look up the condWaiter instance in the static dictionary
-            if (_ppuThreadsCondWaiters.TryGetValue(threadID, out LV2CondWaiter? waiter))
+            if (_ppuThreadsCondWaiters.TryGetValue(threadID, out Lv2CondWaiter? waiter))
             {
                 return waiter;
             }
 
             // If it does not exist create the waiter object and add it
-            LV2CondWaiter condWaiter = new(threadID);
+            Lv2CondWaiter condWaiter = new(threadID);
             bool success = _ppuThreadsCondWaiters.TryAdd(threadID, condWaiter);
 
             if (!success)

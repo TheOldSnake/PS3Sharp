@@ -1,19 +1,19 @@
 using PS3Sharp.Cell.Ppu;
 using PS3Sharp.Common;
 using PS3Sharp.GuestMemory;
-using PS3Sharp.OS.LV2;
+using PS3Sharp.OS.Lv2;
 using System.Collections.Concurrent;
 using System.Diagnostics.CodeAnalysis;
 using static PS3Sharp.Cell.Arguments;
 using static PS3Sharp.Cell.ErrorCode;
-using static PS3Sharp.OS.LV2.LV2Semaphore;
+using static PS3Sharp.OS.Lv2.Lv2Semaphore;
 
 namespace PS3Sharp.OS.Syscall
 {
     internal sealed class SysSemaphore
     {
         private readonly MemoryManager _memoryManager;
-        private readonly ConcurrentDictionary<uint, LV2Semaphore> _semaphores = [];
+        private readonly ConcurrentDictionary<uint, Lv2Semaphore> _semaphores = [];
 
         internal SysSemaphore(MemoryManager memoryManager)
         {
@@ -28,7 +28,7 @@ namespace PS3Sharp.OS.Syscall
             uint maxCount = ppu.ReadArg<uint>(Arg3);
 
             SysSemaphoreAttribute attribute = _memoryManager.Read<SysSemaphoreAttribute>(semaphore_attribute_ptr);
-            LV2Semaphore semaphore = new((int)initialCount, (int)maxCount, attribute, _memoryManager);
+            Lv2Semaphore semaphore = new((int)initialCount, (int)maxCount, attribute, _memoryManager);
             AddSemaphore(semaphore.Handle, semaphore);
 
             _memoryManager.Write<BigEndian<uint>>(semaphore_id_ptr, semaphore.Handle);
@@ -52,7 +52,7 @@ namespace PS3Sharp.OS.Syscall
             // Console.WriteLine($"[{ppu.ThreadName}] [SysSemaphore] SysSemaphoreWait id = 0x{handle:X8} timeout = {timeout_us}us");
 
             ulong result;
-            if (TryGetSemaphore(handle, out LV2Semaphore? semaphore))
+            if (TryGetSemaphore(handle, out Lv2Semaphore? semaphore))
             {
                 result = semaphore.Wait(ppu, timeout_us);
             }
@@ -69,7 +69,7 @@ namespace PS3Sharp.OS.Syscall
         {
             uint handle = ppu.ReadArg<uint>(Arg0);
 
-            if (TryGetSemaphore(handle, out LV2Semaphore? semaphore))
+            if (TryGetSemaphore(handle, out Lv2Semaphore? semaphore))
             {
                 return semaphore.TryWait();
             }
@@ -86,7 +86,7 @@ namespace PS3Sharp.OS.Syscall
 
             ulong result;
 
-            if (TryGetSemaphore(handle, out LV2Semaphore? semaphore))
+            if (TryGetSemaphore(handle, out Lv2Semaphore? semaphore))
             {
                 result = semaphore.Release((int)count);
             }
@@ -99,9 +99,9 @@ namespace PS3Sharp.OS.Syscall
             return result;
         }
 
-        internal bool TryGetSemaphore(uint id, [NotNullWhen(true)] out LV2Semaphore? semaphore) => _semaphores.TryGetValue(id, out semaphore);
+        internal bool TryGetSemaphore(uint id, [NotNullWhen(true)] out Lv2Semaphore? semaphore) => _semaphores.TryGetValue(id, out semaphore);
 
-        private void AddSemaphore(uint id, LV2Semaphore semaphore)
+        private void AddSemaphore(uint id, Lv2Semaphore semaphore)
         {
             bool success = _semaphores.TryAdd(id, semaphore);
 

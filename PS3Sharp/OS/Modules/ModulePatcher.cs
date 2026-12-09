@@ -3,7 +3,7 @@ using PS3Sharp.Cell.Ppu;
 using PS3Sharp.Common;
 using PS3Sharp.Elf;
 using PS3Sharp.GuestMemory;
-using PS3Sharp.OS.NID;
+using PS3Sharp.OS.NId;
 using System.Runtime.CompilerServices;
 using System.Runtime.InteropServices;
 using static PS3Sharp.Elf.ElfDefinitions;
@@ -104,7 +104,7 @@ namespace PS3Sharp.OS.Modules
                     uint nid = nids[i];
                     uint stubCodeAddress = stubCodeAddresses[i];
 
-                    string functionName = NIDManager.NIDList.GetValueOrDefault(nid, "unknown_function");
+                    string functionName = NIdManager.NIDList.GetValueOrDefault(nid, "unknown_function");
                     PatchModuleCallHLE(moduleName, functionName, nid, stubCodeAddress, memoryManager);
 
                     Console.WriteLine("Main ELF Function Import: {0,-30} stub at 0x{1,8:X8}", functionName, stubCodeAddress);

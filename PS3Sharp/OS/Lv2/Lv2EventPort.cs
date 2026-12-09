@@ -3,9 +3,9 @@ using PS3Sharp.Common;
 using PS3Sharp.GuestMemory;
 using System.Runtime.InteropServices;
 
-namespace PS3Sharp.OS.LV2
+namespace PS3Sharp.OS.Lv2
 {
-    internal sealed class LV2EventPort
+    internal sealed class Lv2EventPort
     {
 
         // This is what will be sent through event_queue
@@ -29,13 +29,13 @@ namespace PS3Sharp.OS.LV2
         }
 
         private readonly MemoryManager _memoryManager;
-        private LV2EventQueue? _qonnectedQueue;
+        private Lv2EventQueue? _qonnectedQueue;
         private readonly int _type;
         private readonly ulong _name;
 
         internal uint Handle { get; }
 
-        internal LV2EventPort(ulong name, int type, MemoryManager memoryManager)
+        internal Lv2EventPort(ulong name, int type, MemoryManager memoryManager)
         {
             _name = name;
             _type = type;
@@ -43,7 +43,7 @@ namespace PS3Sharp.OS.LV2
             Handle = _memoryManager.GetHandle();
         }
 
-        internal void Connect(LV2EventQueue queue)
+        internal void Connect(Lv2EventQueue queue)
         {
             if (_qonnectedQueue == null)
             {

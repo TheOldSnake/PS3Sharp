@@ -1,12 +1,12 @@
 using System.Collections.Immutable;
 using System.Globalization;
 
-namespace PS3Sharp.OS.NID
+namespace PS3Sharp.OS.NId
 {
-    internal static class NIDManager
+    internal static class NIdManager
     {
         private static bool _nidInitialized;
-        internal static ImmutableDictionary<uint, string> NIDList { get; } = ParseNIDsFile(@"OS\NID\NIDs.txt").ToImmutableDictionary();
+        internal static ImmutableDictionary<uint, string> NIDList { get; } = ParseNIDsFile(@"OS\NId\NIds.txt").ToImmutableDictionary();
 
         internal static Dictionary<uint, string> ParseNIDsFile(string path)
         {

@@ -5,15 +5,15 @@ using PS3Sharp.Common;
 using PS3Sharp.Elf;
 using PS3Sharp.GuestMemory;
 using PS3Sharp.OS.Modules;
-using PS3Sharp.OS.NID;
+using PS3Sharp.OS.NId;
 using System.Runtime.CompilerServices;
 using System.Runtime.InteropServices;
 using System.Text;
-using static PS3Sharp.Elf.PRXElfLoader;
+using static PS3Sharp.Elf.PrxElfLoader;
 
-namespace PS3Sharp.PRX
+namespace PS3Sharp.Prx
 {
-    internal sealed class PRXManager
+    internal sealed class PrxManager
     {
         [StructLayout(LayoutKind.Sequential)]
         internal readonly struct LibraryInfo : IPS3Struct
@@ -31,7 +31,6 @@ namespace PS3Sharp.PRX
             internal readonly BigEndian<uint> ImportsStart;
             internal readonly BigEndian<uint> ImportsEnd;
         }
-
 
         // Export or import module struct
         [StructLayout(LayoutKind.Sequential)]
@@ -122,13 +121,13 @@ namespace PS3Sharp.PRX
            // "libgcm_sys"
         ];
 
-        private readonly PRXElfLoader _elfLoader = new();
+        private readonly PrxElfLoader _elfLoader = new();
         private readonly List<LibraryInfo> _loadedLibraries = [];                    // List of loaded libraries
         private readonly List<LibraryInitialization> _libraryInitializations = [];   // List of library initialization functions to be called at startup
         private readonly Dictionary<uint, uint> _exportedFunctions = [];             // List of exported functions from the libraries
         private readonly MemoryManager _memoryManager;
 
-        internal PRXManager(MemoryManager memoryManager)
+        internal PrxManager(MemoryManager memoryManager)
         {
             _memoryManager = memoryManager;
         }
@@ -234,7 +233,7 @@ namespace PS3Sharp.PRX
                     {
                         string function_name;
 
-                        if (NIDManager.NIDList.TryGetValue(nid, out string? value))
+                        if (NIdManager.NIDList.TryGetValue(nid, out string? value))
                         {
                             function_name = value;
                         }
@@ -282,7 +281,7 @@ namespace PS3Sharp.PRX
                     uint nid = _memoryManager.Read<BigEndian<uint>>(nid_table + offset);
                     uint address = _memoryManager.Read<BigEndian<uint>>(address_table + offset);
 
-                    string functionName = NIDManager.NIDList.GetValueOrDefault(nid, "unknown_function");
+                    string functionName = NIdManager.NIDList.GetValueOrDefault(nid, "unknown_function");
                     modulePatcher.PatchModuleCallHLE(moduleName, functionName, nid, address, memoryManager);
 
                     //Console.WriteLine($"[{libname}] import at address: 0x{address:X8} function: {functionName}");

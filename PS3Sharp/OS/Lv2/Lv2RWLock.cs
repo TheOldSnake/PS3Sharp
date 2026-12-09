@@ -5,9 +5,9 @@ using PS3Sharp.GuestMemory;
 using System.Runtime.InteropServices;
 using static PS3Sharp.Cell.ErrorCode;
 
-namespace PS3Sharp.OS.LV2
+namespace PS3Sharp.OS.Lv2
 {
-    internal sealed class LV2RWLock
+    internal sealed class Lv2RWLock
     {
         [StructLayout(LayoutKind.Sequential)]
         internal struct SysRWLockAttribute : IPS3Struct
@@ -27,7 +27,7 @@ namespace PS3Sharp.OS.LV2
 
         internal uint Handle { get; }
 
-        internal LV2RWLock(SysRWLockAttribute attribute, MemoryManager memoryManager)
+        internal Lv2RWLock(SysRWLockAttribute attribute, MemoryManager memoryManager)
         {
             _attribute = attribute;
             _memoryManager = memoryManager;

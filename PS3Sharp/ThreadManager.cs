@@ -5,7 +5,7 @@ using PS3Sharp.Cell.Spu;
 using PS3Sharp.Common;
 using PS3Sharp.GuestMemory;
 using PS3Sharp.OS;
-using PS3Sharp.OS.LV2;
+using PS3Sharp.OS.Lv2;
 using PS3Sharp.OS.Modules;
 using PS3Sharp.OS.Syscall;
 using System.Diagnostics.CodeAnalysis;
@@ -47,7 +47,7 @@ namespace PS3Sharp
             }
         }
 
-        internal PpuThread CreateMainPPUThread(uint entryPointer, string executablePath, LV2SyscallDispatcher syscallDispatcher)
+        internal PpuThread CreateMainPPUThread(uint entryPointer, string executablePath, Lv2SyscallDispatcher syscallDispatcher)
         {
             using (_threadManagerLock.EnterScope())
             {
@@ -68,7 +68,7 @@ namespace PS3Sharp
             }
         }
 
-        internal PpuThread CreatePPUThread(string threadName, uint entryPointer, uint stackSize, ulong thread_arg, LV2SyscallDispatcher syscallDispatcher, string? executablePath = null)
+        internal PpuThread CreatePPUThread(string threadName, uint entryPointer, uint stackSize, ulong thread_arg, Lv2SyscallDispatcher syscallDispatcher, string? executablePath = null)
         {
             using (_threadManagerLock.EnterScope())
             {
@@ -108,7 +108,7 @@ namespace PS3Sharp
             return _rsxThread;
         }
 
-        internal SpuThread CreateSPUThread(string name, uint id, uint groupID, SysSpu.SysSpuImage img, SysSpu.SysSpuThreadArgument arg, LV2SpuThreadGroup ownerGroup)
+        internal SpuThread CreateSPUThread(string name, uint id, uint groupID, SysSpu.SysSpuImage img, SysSpu.SysSpuThreadArgument arg, Lv2SpuThreadGroup ownerGroup)
         {
             SpuThread spu = new(name, id, groupID, img, arg, _memoryManager, ownerGroup);
             _spuThreads.Add(spu);

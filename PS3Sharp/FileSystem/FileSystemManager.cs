@@ -1,7 +1,7 @@
 using PS3Sharp.Common;
 using PS3Sharp.GuestMemory;
 using PS3Sharp.OS.Syscall;
-using PS3Sharp.SFOLoader;
+using PS3Sharp.Sfo;
 using System.Collections.Concurrent;
 using System.Diagnostics.CodeAnalysis;
 using System.Runtime.CompilerServices;
@@ -18,7 +18,7 @@ namespace PS3Sharp.FileSystem
         private readonly MemoryManager _memoryManager;
         private readonly ConcurrentDictionary<int, GuestFile> _openFiles = new();
         private readonly ConcurrentDictionary<int, GuestDirectory> _openDirectories = new();
-        private SFO? _currentSFO;
+        private SfoLoader? _currentSFO;
 
         internal string CurrentContentDirectory { get; private set; } = string.Empty;
         internal string CurrentELFDirectory { get; private set; } = string.Empty;
@@ -304,7 +304,7 @@ namespace PS3Sharp.FileSystem
 
         internal string GetCurrentTitleString()
         {
-            if (TryGetCurrentSFO(out SFO? sfo))
+            if (TryGetCurrentSFO(out SfoLoader? sfo))
             {
                 return sfo!.Title;
             }
@@ -316,7 +316,7 @@ namespace PS3Sharp.FileSystem
 
         internal string GetCurrentTitleID()
         {
-            if (TryGetCurrentSFO(out SFO? sfo))
+            if (TryGetCurrentSFO(out SfoLoader? sfo))
             {
                 return sfo!.TitleID;
             }
@@ -326,7 +326,7 @@ namespace PS3Sharp.FileSystem
             }
         }
 
-        internal bool TryGetCurrentSFO(out SFO? sfo)
+        internal bool TryGetCurrentSFO(out SfoLoader? sfo)
         {
             bool success;
 
@@ -350,7 +350,7 @@ namespace PS3Sharp.FileSystem
                 return false;
             }
 
-            _currentSFO = SFO.LoadSFO(CurrentSFODirectory);
+            _currentSFO = SfoLoader.LoadSFO(CurrentSFODirectory);
             return true;
         }
 

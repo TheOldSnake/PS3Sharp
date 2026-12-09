@@ -1,11 +1,11 @@
-namespace PS3Sharp.OS.LV2
+namespace PS3Sharp.OS.Lv2
 {
-    internal sealed class LV2CondWaiter
+    internal sealed class Lv2CondWaiter
     {
         internal uint WaiterThreadID { get; }
         internal ManualResetEventSlim Event { get; } = new(false);
 
-        internal LV2CondWaiter(uint threadID)
+        internal Lv2CondWaiter(uint threadID)
         {
             WaiterThreadID = threadID;
         }

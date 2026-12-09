@@ -3,9 +3,9 @@ using PS3Sharp.Common;
 using PS3Sharp.GuestMemory;
 using static PS3Sharp.OS.Syscall.SysSpu;
 
-namespace PS3Sharp.OS.LV2
+namespace PS3Sharp.OS.Lv2
 {
-    internal sealed class LV2SpuThreadGroup
+    internal sealed class Lv2SpuThreadGroup
     {
         internal static int LimitSpuThreadCount = 0;    // For debugging
 
@@ -18,9 +18,9 @@ namespace PS3Sharp.OS.LV2
         private int _groupExitStatus;
         private readonly List<SpuThread> _spuThreads = [];
 
-        private LV2EventQueue? _runEvents;
-        private LV2EventQueue? _exceptionEvents;
-        private LV2EventQueue? _sysModuleEvents;
+        private Lv2EventQueue? _runEvents;
+        private Lv2EventQueue? _exceptionEvents;
+        private Lv2EventQueue? _sysModuleEvents;
 
         internal uint Handle { get; }
         internal GuestPtr<SysSpuThreadGroupAttribute> AttributePtr { get; }
@@ -30,7 +30,7 @@ namespace PS3Sharp.OS.LV2
         internal CancellationTokenSource GroupCts { get; private set; } = new();
         internal int ExitStatus => _groupExitStatus;
 
-        internal LV2SpuThreadGroup(ThreadManager threadManager, MemoryManager memoryManager, GuestPtr<SysSpuThreadGroupAttribute> attribPtr, uint number, int prio)
+        internal Lv2SpuThreadGroup(ThreadManager threadManager, MemoryManager memoryManager, GuestPtr<SysSpuThreadGroupAttribute> attribPtr, uint number, int prio)
         {
             _threadManager = threadManager;
             _memoryManager = memoryManager;
@@ -94,7 +94,7 @@ namespace PS3Sharp.OS.LV2
             }
 
             // Send a run event if an equeue exists
-            LV2EventPort.SysEventData eventData = new()
+            Lv2EventPort.SysEventData eventData = new()
             {
                 Source = SysSpuThreadGroupEventRunKey,
                 Data1 = Handle,
@@ -135,7 +135,7 @@ namespace PS3Sharp.OS.LV2
             return _groupExitStatus;
         }
 
-        internal bool SetEventQueue(uint type, LV2EventQueue eventQueue)
+        internal bool SetEventQueue(uint type, Lv2EventQueue eventQueue)
         {
             using (_groupLock.EnterScope())
             {
@@ -161,7 +161,7 @@ namespace PS3Sharp.OS.LV2
             }
         }
 
-        internal bool TryConnectEventAllThreads(ulong req, LV2EventQueue equeue, out byte portNumber)
+        internal bool TryConnectEventAllThreads(ulong req, Lv2EventQueue equeue, out byte portNumber)
         {
             using(_groupLock.EnterScope())
             {

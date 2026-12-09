@@ -2,7 +2,7 @@ using PS3Sharp.Cell.Spu.Interpreter;
 using PS3Sharp.Common;
 using PS3Sharp.GuestMemory;
 using PS3Sharp.HostMemory;
-using PS3Sharp.OS.LV2;
+using PS3Sharp.OS.Lv2;
 using PS3Sharp.OS.Syscall;
 using System.Collections.Concurrent;
 using System.Runtime.CompilerServices;
@@ -99,7 +99,7 @@ namespace PS3Sharp.Cell.Spu
         internal const uint FreePort = 0xFFFFFFFF;
 
         // Port mappings
-        private readonly LV2EventQueue?[] _ports = new LV2EventQueue?[PortCount];
+        private readonly Lv2EventQueue?[] _ports = new Lv2EventQueue?[PortCount];
 
         // internal MFC channels
         private uint _eventMask;
@@ -122,7 +122,7 @@ namespace PS3Sharp.Cell.Spu
         private int _decrementer = 0;
         private bool _decrementerEnabled = false; // temporary
 
-        private readonly LV2SpuThreadGroup? _ownerGroup;
+        private readonly Lv2SpuThreadGroup? _ownerGroup;
 
         internal Task? CurrentTask { get; private set; }
         internal string ThreadName { get; }
@@ -147,7 +147,7 @@ namespace PS3Sharp.Cell.Spu
         internal ThreadStatus Status { get; private set; } = ThreadStatus.Stopped;
         internal MemoryManager MemoryManager { get; }
 
-        internal SpuThread(string name, uint id, uint groupID, SysSpu.SysSpuImage img, SysSpu.SysSpuThreadArgument arg, MemoryManager memoryManager, LV2SpuThreadGroup? ownerGroup)
+        internal SpuThread(string name, uint id, uint groupID, SysSpu.SysSpuImage img, SysSpu.SysSpuThreadArgument arg, MemoryManager memoryManager, Lv2SpuThreadGroup? ownerGroup)
         {
             MemoryManager = memoryManager;
             ThreadName = name;
@@ -161,7 +161,7 @@ namespace PS3Sharp.Cell.Spu
 
         internal bool PortIsFree(int port) => _ports[port] == null;
 
-        internal void SetPort(int port, LV2EventQueue equeue)
+        internal void SetPort(int port, Lv2EventQueue equeue)
         {            
             if (!PortIsFree(port))
             {
@@ -627,7 +627,7 @@ namespace PS3Sharp.Cell.Spu
             ulong code = info >> 24;
             ulong port = code & 0x3F;
 
-            LV2EventQueue? equeue = _ports[port];
+            Lv2EventQueue? equeue = _ports[port];
             ulong data0 = (info & 0xFFFFFF) | (port << 32);
 
             if (code >= 128)
@@ -645,7 +645,7 @@ namespace PS3Sharp.Cell.Spu
                 throw new Exception($"[Spu] unexpected WrOutIntrMbox on non assigned port");
             }
 
-            LV2EventPort.SysEventData eventData = new()
+            Lv2EventPort.SysEventData eventData = new()
             {
                 Source = SysSpu.SysSpuThreadEventUserKey,
                 Data1 = ID,

@@ -6,12 +6,12 @@ using System.Runtime.InteropServices;
 
 using static PS3Sharp.Cell.ErrorCode;
 
-namespace PS3Sharp.OS.LV2
+namespace PS3Sharp.OS.Lv2
 {
-    internal sealed class LV2LwMutex
+    internal sealed class Lv2LWMutex
     {
         [StructLayout(LayoutKind.Sequential)]
-        internal struct LwMutex : IPS3Struct
+        internal struct LWMutex : IPS3Struct
         {
             internal BigEndian<uint> Owner;
             internal BigEndian<uint> Waiter;
@@ -21,7 +21,7 @@ namespace PS3Sharp.OS.LV2
         }
 
         [StructLayout(LayoutKind.Sequential)]
-        internal struct LwMutexAttrib : IPS3Struct
+        internal struct LWMutexAttrib : IPS3Struct
         {
             internal BigEndian<uint> Protocol;
             internal BigEndian<uint> Recursive;
@@ -38,11 +38,11 @@ namespace PS3Sharp.OS.LV2
 
         private readonly MemoryManager _memoryManager;
         private readonly object _mutex = new();
-        private readonly LwMutexAttrib _attributes;
+        private readonly LWMutexAttrib _attributes;
         private readonly bool _isRecursive;
-        private readonly GuestPtr<LwMutex> _instancePtr;
+        private readonly GuestPtr<LWMutex> _instancePtr;
 
-        internal LV2LwMutex(GuestPtr<LwMutex> ptr, LwMutexAttrib attribute, MemoryManager memoryManager)
+        internal Lv2LWMutex(GuestPtr<LWMutex> ptr, LWMutexAttrib attribute, MemoryManager memoryManager)
         {
             _instancePtr = ptr;
             _attributes = attribute;
@@ -161,7 +161,7 @@ namespace PS3Sharp.OS.LV2
 
             Monitor.Enter(_mutex);
 
-            LwMutex mutex = _memoryManager.Read<LwMutex>(_instancePtr);
+            LWMutex mutex = _memoryManager.Read<LWMutex>(_instancePtr);
             uint currentCount = mutex.RecursiveCount;
             mutex.RecursiveCount = currentCount + 1;
             _memoryManager.Write(_instancePtr, mutex);
@@ -172,7 +172,7 @@ namespace PS3Sharp.OS.LV2
         private void SetOwnerFirstTime(uint threadID)
         {
             // For when we get the lock for the first time, not a re-entrance
-            LwMutex mutex = _memoryManager.Read<LwMutex>(_instancePtr);
+            LWMutex mutex = _memoryManager.Read<LWMutex>(_instancePtr);
             mutex.Owner = threadID;
             mutex.RecursiveCount = _isRecursive ? 1u : 0u;
             _memoryManager.Write(_instancePtr, mutex);
@@ -188,7 +188,7 @@ namespace PS3Sharp.OS.LV2
 
             // Handle updating the state before unlocking
             bool becameFree;
-            LwMutex mutex = _memoryManager.Read<LwMutex>(_instancePtr);
+            LWMutex mutex = _memoryManager.Read<LWMutex>(_instancePtr);
 
             if (_isRecursive && mutex.RecursiveCount > 0)
             {

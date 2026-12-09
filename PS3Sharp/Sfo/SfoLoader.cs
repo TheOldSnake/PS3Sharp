@@ -3,9 +3,9 @@ using System.Runtime.CompilerServices;
 using System.Runtime.InteropServices;
 using System.Text;
 
-namespace PS3Sharp.SFOLoader
+namespace PS3Sharp.Sfo
 {
-    internal sealed class SFO
+    internal sealed class SfoLoader
     {
         // Little Endian
 
@@ -40,7 +40,7 @@ namespace PS3Sharp.SFOLoader
         internal string TitleID => _stringsDictionary["TITLE_ID"];
         internal string Title => _stringsDictionary["TITLE"];
 
-        private SFO(Dictionary<string, uint> uints, Dictionary<string, string> strings)
+        private SfoLoader(Dictionary<string, uint> uints, Dictionary<string, string> strings)
         {
             _uintDictionary = uints;
             _stringsDictionary = strings;
@@ -49,7 +49,7 @@ namespace PS3Sharp.SFOLoader
         internal bool TryGetUInt(string key, out uint value) => _uintDictionary.TryGetValue(key, out value);
         internal bool TryGetString(string key, [NotNullWhen(true)] out string? value) => _stringsDictionary.TryGetValue(key, out value);
 
-        internal static SFO? LoadSFO(string path)
+        internal static SfoLoader? LoadSFO(string path)
         {
             if (!File.Exists(path) || !path.EndsWith(".SFO"))
             {
@@ -106,7 +106,7 @@ namespace PS3Sharp.SFOLoader
                 }
             }
 
-            return new SFO(UIntsDictionary, StringsDictionary);
+            return new SfoLoader(UIntsDictionary, StringsDictionary);
         }
 
         private static string ReadString(ReadOnlySpan<byte> sfo, int offset)

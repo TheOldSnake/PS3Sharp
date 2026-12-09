@@ -124,7 +124,7 @@ namespace PS3Sharp.Cell.Rsx
             };
         }
 
-        internal void CreateRSXPPUThread(ulong r2, LV2SyscallDispatcher syscallDispatcher)
+        internal void CreateRSXPPUThread(ulong r2, Lv2SyscallDispatcher syscallDispatcher)
         {
             if (_RSX_PPU_Thread == null)
             {

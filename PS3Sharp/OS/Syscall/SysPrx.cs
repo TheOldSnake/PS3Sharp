@@ -1,7 +1,7 @@
 using PS3Sharp.Cell.Ppu;
 using PS3Sharp.Common;
 using PS3Sharp.GuestMemory;
-using PS3Sharp.OS.NID;
+using PS3Sharp.OS.NId;
 
 using static PS3Sharp.Cell.Arguments;
 
@@ -36,7 +36,7 @@ namespace PS3Sharp.OS.Syscall
                 return 0x8001112e;   // CELL_PRX_ERROR_UNKNOWN_MODULE 
             }
 
-            return NIDManager.GetNID(name);
+            return NIdManager.GetNID(name);
         }
     }
 }

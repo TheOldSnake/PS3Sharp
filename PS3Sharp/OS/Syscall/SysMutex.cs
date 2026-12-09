@@ -1,19 +1,19 @@
 using PS3Sharp.Cell.Ppu;
 using PS3Sharp.Common;
 using PS3Sharp.GuestMemory;
-using PS3Sharp.OS.LV2;
+using PS3Sharp.OS.Lv2;
 using System.Collections.Concurrent;
 using System.Diagnostics.CodeAnalysis;
 using static PS3Sharp.Cell.Arguments;
 using static PS3Sharp.Cell.ErrorCode;
-using static PS3Sharp.OS.LV2.LV2Mutex;
+using static PS3Sharp.OS.Lv2.Lv2Mutex;
 
 namespace PS3Sharp.OS.Syscall
 {
     internal sealed class SysMutex
     {
         private readonly MemoryManager _memoryManager;
-        private readonly ConcurrentDictionary<uint, LV2Mutex> _mutexes = new();
+        private readonly ConcurrentDictionary<uint, Lv2Mutex> _mutexes = new();
 
         internal SysMutex(MemoryManager memoryManager)
         {
@@ -27,7 +27,7 @@ namespace PS3Sharp.OS.Syscall
 
             // Create and add the mutex to the dictionary
             SysMutexAttribute attribute = _memoryManager.Read<SysMutexAttribute>(attrib_ptr);
-            LV2Mutex mutex = new(attribute, _memoryManager);
+            Lv2Mutex mutex = new(attribute, _memoryManager);
             AddMutex(mutex);
 
             // Write the handle
@@ -48,7 +48,7 @@ namespace PS3Sharp.OS.Syscall
             uint id = ppu.ReadArg<uint>(Arg0);
             ulong us_timeout = ppu.ReadArg<ulong>(Arg1);
 
-            if (TryGetMutex(id, out LV2Mutex? mutex))
+            if (TryGetMutex(id, out Lv2Mutex? mutex))
             {
                 return mutex.Lock(ppu);
 
@@ -63,7 +63,7 @@ namespace PS3Sharp.OS.Syscall
         {
             uint id = ppu.ReadArg<uint>(Arg0);
 
-            if (TryGetMutex(id, out LV2Mutex? mutex))
+            if (TryGetMutex(id, out Lv2Mutex? mutex))
             {
                 return mutex.TryLock();
 
@@ -78,7 +78,7 @@ namespace PS3Sharp.OS.Syscall
         {
             uint id = ppu.ReadArg<uint>(Arg0);
 
-            if (TryGetMutex(id, out LV2Mutex? mutex))
+            if (TryGetMutex(id, out Lv2Mutex? mutex))
             {
                 return mutex.Unlock();
 
@@ -89,9 +89,9 @@ namespace PS3Sharp.OS.Syscall
             }
         }
 
-        internal bool TryGetMutex(uint id, [NotNullWhen(true)] out LV2Mutex? mutex) => _mutexes.TryGetValue(id, out mutex);
+        internal bool TryGetMutex(uint id, [NotNullWhen(true)] out Lv2Mutex? mutex) => _mutexes.TryGetValue(id, out mutex);
 
-        private void AddMutex(LV2Mutex mutex)
+        private void AddMutex(Lv2Mutex mutex)
         {
             bool success = _mutexes.TryAdd(mutex.Handle, mutex);
             if (!success)

@@ -27,7 +27,7 @@ namespace PS3Sharp.Cell.Ppu
         internal CancellationTokenSource? LocalCancellationSource { get; private set; } = new();
         internal MemoryManager MemoryManager { get; }
         internal ThreadManager ThreadManager { get; }
-        internal LV2SyscallDispatcher SyscallDispatcher { get; }
+        internal Lv2SyscallDispatcher SyscallDispatcher { get; }
         internal PpuRecompiler PpuRecompiler { get; }
         internal string ThreadName { get; }
         internal uint ThreadID { get; }
@@ -70,7 +70,7 @@ namespace PS3Sharp.Cell.Ppu
             ulong thread_arg,
             ThreadManager threadManager,
             MemoryManager memoryManager,
-            LV2SyscallDispatcher syscallDispatcher,
+            Lv2SyscallDispatcher syscallDispatcher,
             PpuRecompiler ppuRecompiler)
         {
 

@@ -3,7 +3,7 @@ using PS3Sharp.Cell;
 using PS3Sharp.Cell.Ppu;
 using PS3Sharp.Common;
 using PS3Sharp.GuestMemory;
-using PS3Sharp.OS.LV2;
+using PS3Sharp.OS.Lv2;
 using PS3Sharp.OS.Syscall;
 using System.Runtime.InteropServices;
 using static PS3Sharp.Cell.Arguments;
@@ -82,7 +82,7 @@ namespace PS3Sharp.OS.Modules
         };
 
         private readonly WaveOut _output = new();
-        private readonly LV2EventPort.SysEventData AudioEvent = new()
+        private readonly Lv2EventPort.SysEventData AudioEvent = new()
         {
             Data1 = EventQueueKey,
             Data2 = 0,
@@ -273,7 +273,7 @@ namespace PS3Sharp.OS.Modules
             GuestPtr<BigEndian<ulong>> key_ptr = ppu.ReadArg<GuestPtr<BigEndian<ulong>>>(Arg1);
 
             // Create a lv2_event_queue
-            LV2EventQueue eventQueue = new(1024, EventQueueKey, default, _memoryManager);
+            Lv2EventQueue eventQueue = new(1024, EventQueueKey, default, _memoryManager);
 
             // Register it in SysEvent
             _sysEvent.AddEventQueue(eventQueue.Handle, eventQueue);
@@ -359,7 +359,7 @@ namespace PS3Sharp.OS.Modules
                 // Send audio event
                 if (_attachedEventID > 0)
                 {
-                    if (_sysEvent.TryGetEventQueueByID(_attachedEventID, out LV2EventQueue? eventQueue))
+                    if (_sysEvent.TryGetEventQueueByID(_attachedEventID, out Lv2EventQueue? eventQueue))
                     {
                         eventQueue.Send(AudioEvent);
 

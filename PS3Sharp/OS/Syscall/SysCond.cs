@@ -1,12 +1,12 @@
 using PS3Sharp.Cell.Ppu;
 using PS3Sharp.Common;
 using PS3Sharp.GuestMemory;
-using PS3Sharp.OS.LV2;
+using PS3Sharp.OS.Lv2;
 using System.Collections.Concurrent;
 using System.Diagnostics.CodeAnalysis;
 using static PS3Sharp.Cell.Arguments;
 using static PS3Sharp.Cell.ErrorCode;
-using static PS3Sharp.OS.LV2.LV2Cond;
+using static PS3Sharp.OS.Lv2.Lv2Cond;
 
 namespace PS3Sharp.OS.Syscall
 {
@@ -14,7 +14,7 @@ namespace PS3Sharp.OS.Syscall
     {
         private readonly MemoryManager _memoryManager;
         private readonly SysMutex _sysMutex;
-        private readonly ConcurrentDictionary<uint, LV2Cond> _conds = [];
+        private readonly ConcurrentDictionary<uint, Lv2Cond> _conds = [];
 
         internal SysCond(MemoryManager memoryManager, SysMutex sysMutex)
         {
@@ -29,7 +29,7 @@ namespace PS3Sharp.OS.Syscall
             GuestPtr<SysCondAttribute> attribute_ptr = ppu.ReadArg<GuestPtr<SysCondAttribute>>(Arg2);
 
             // Get the requested sys_mutex 
-            if (!_sysMutex.TryGetMutex(mutex_id, out LV2Mutex? mutex))
+            if (!_sysMutex.TryGetMutex(mutex_id, out Lv2Mutex? mutex))
             {
                 return CellESrch;
             }
@@ -38,7 +38,7 @@ namespace PS3Sharp.OS.Syscall
             SysCondAttribute attribute = _memoryManager.Read<SysCondAttribute>(attribute_ptr);
 
             // Create and add the cond
-            LV2Cond cond = new(attribute, mutex, _memoryManager);
+            Lv2Cond cond = new(attribute, mutex, _memoryManager);
             AddCond(cond);
 
             // Write the cond id
@@ -60,7 +60,7 @@ namespace PS3Sharp.OS.Syscall
             uint cond_id = ppu.ReadArg<uint>(Arg0);
             ulong us_timeout = ppu.ReadArg<ulong>(Arg1);
 
-            if (TryGetCond(cond_id, out LV2Cond? cond))
+            if (TryGetCond(cond_id, out Lv2Cond? cond))
             {
                 return cond.Wait(ppu, us_timeout);
             }
@@ -75,7 +75,7 @@ namespace PS3Sharp.OS.Syscall
             uint cond_id = ppu.ReadArg<uint>(Arg0);
 
 
-            if (TryGetCond(cond_id, out LV2Cond? cond))
+            if (TryGetCond(cond_id, out Lv2Cond? cond))
             {
                 return cond.Signal();
 
@@ -90,7 +90,7 @@ namespace PS3Sharp.OS.Syscall
         {
             uint cond_id = ppu.ReadArg<uint>(Arg0);
 
-            if (TryGetCond(cond_id, out LV2Cond? cond))
+            if (TryGetCond(cond_id, out Lv2Cond? cond))
             {
                 return cond.SignalAll();
 
@@ -106,7 +106,7 @@ namespace PS3Sharp.OS.Syscall
             uint cond_id = ppu.ReadArg<uint>(Arg0);
             uint thread_id = ppu.ReadArg<uint>(Arg1);
 
-            if (TryGetCond(cond_id, out LV2Cond? cond))
+            if (TryGetCond(cond_id, out Lv2Cond? cond))
             {
                 return cond.SignalTo(thread_id);
 
@@ -117,9 +117,9 @@ namespace PS3Sharp.OS.Syscall
             }
         }
 
-        internal bool TryGetCond(uint cond_id, [NotNullWhen(true)] out LV2Cond? cond) => _conds.TryGetValue(cond_id, out cond);
+        internal bool TryGetCond(uint cond_id, [NotNullWhen(true)] out Lv2Cond? cond) => _conds.TryGetValue(cond_id, out cond);
 
-        private void AddCond(LV2Cond cond)
+        private void AddCond(Lv2Cond cond)
         {
             bool success = _conds.TryAdd(cond.Handle, cond);
             if (!success)

@@ -5,11 +5,11 @@ using PS3Sharp.GuestMemory;
 using System.Collections.Concurrent;
 using System.Runtime.InteropServices;
 using static PS3Sharp.Cell.ErrorCode;
-using static PS3Sharp.OS.LV2.LV2EventPort;
+using static PS3Sharp.OS.Lv2.Lv2EventPort;
 
-namespace PS3Sharp.OS.LV2
+namespace PS3Sharp.OS.Lv2
 {
-    internal sealed class LV2EventQueue
+    internal sealed class Lv2EventQueue
     {
         [StructLayout(LayoutKind.Sequential)]
         internal struct SysEventQueueAttribute : IPS3Struct
@@ -31,7 +31,7 @@ namespace PS3Sharp.OS.LV2
         internal uint Handle { get; }
         internal bool IsSPUQueue => _attribute.Type == SysSpuQueue;
 
-        internal LV2EventQueue(int size, ulong ipc, SysEventQueueAttribute attribute, MemoryManager memoryManager)
+        internal Lv2EventQueue(int size, ulong ipc, SysEventQueueAttribute attribute, MemoryManager memoryManager)
         {
             _queue = new BlockingCollection<SysEventData>(size);
             IPCKey = ipc;

@@ -1,29 +1,29 @@
 using PS3Sharp.Cell.Ppu;
 using PS3Sharp.Common;
 using PS3Sharp.GuestMemory;
-using PS3Sharp.OS.LV2;
+using PS3Sharp.OS.Lv2;
 using System.Collections.Concurrent;
 using System.Diagnostics.CodeAnalysis;
 using System.Runtime.InteropServices;
 using static PS3Sharp.Cell.Arguments;
 using static PS3Sharp.Cell.ErrorCode;
-using static PS3Sharp.OS.LV2.LV2EventPort;
-using static PS3Sharp.OS.LV2.LV2EventQueue;
+using static PS3Sharp.OS.Lv2.Lv2EventPort;
+using static PS3Sharp.OS.Lv2.Lv2EventQueue;
 
 namespace PS3Sharp.OS.Syscall
 {
     internal sealed class SysEvent
     {
         private readonly MemoryManager _memoryManager;
-        private readonly ConcurrentDictionary<uint, LV2EventQueue> _eventQueues = new();
-        private readonly ConcurrentDictionary<uint, LV2EventPort> _eventPorts = new();
+        private readonly ConcurrentDictionary<uint, Lv2EventQueue> _eventQueues = new();
+        private readonly ConcurrentDictionary<uint, Lv2EventPort> _eventPorts = new();
 
         internal SysEvent(MemoryManager memoryManager)
         {
             _memoryManager = memoryManager;
         }
 
-        internal bool TryGetEventQueueByIPCkey(ulong ipc_key, [NotNullWhen(true)] out LV2EventQueue? eventQueue)
+        internal bool TryGetEventQueueByIPCkey(ulong ipc_key, [NotNullWhen(true)] out Lv2EventQueue? eventQueue)
         {
             // Search for the queue -- we should probably use another dictionary to look up using ipc_key directly
             eventQueue = _eventQueues.FirstOrDefault(eventQueue => eventQueue.Value.IPCKey == ipc_key).Value;
@@ -41,7 +41,7 @@ namespace PS3Sharp.OS.Syscall
 
             // Create the queue
             SysEventQueueAttribute attribute = _memoryManager.Read<SysEventQueueAttribute>(queue_attribute_ptr);
-            LV2EventQueue eventQueue = new(size, sys_ipc_key, attribute, _memoryManager);
+            Lv2EventQueue eventQueue = new(size, sys_ipc_key, attribute, _memoryManager);
             AddEventQueue(eventQueue.Handle, eventQueue);
 
             // Write the handle
@@ -59,7 +59,7 @@ namespace PS3Sharp.OS.Syscall
 
             Console.WriteLine($"[{ppu.ThreadName}] sys_event_queue_receive - waiting for event queue id 0x{queue_id:X8} timeout = {us_timeout}us pc = 0x{ppu.GetPC():X}");
 
-            if (!TryGetEventQueueByID(queue_id, out LV2EventQueue? eventQueue))
+            if (!TryGetEventQueueByID(queue_id, out Lv2EventQueue? eventQueue))
             {
                 return CellESrch;
             }
@@ -110,7 +110,7 @@ namespace PS3Sharp.OS.Syscall
 
             //Console.WriteLine($"[{ppu.ThreadName}] sys_event_queue_tryreceive -- queue id = 0x{queue_id:X8}");
 
-            if (!TryGetEventQueueByID(queue_id, out LV2EventQueue? eventQueue))
+            if (!TryGetEventQueueByID(queue_id, out Lv2EventQueue? eventQueue))
             {
                 return CellESrch;
             }
@@ -129,7 +129,7 @@ namespace PS3Sharp.OS.Syscall
 
             //Console.WriteLine($"[{ppu.ThreadName}] sys_event_queue_drain -- queue id = 0x{queue_id:X8}");
 
-            if (!TryGetEventQueueByID(queue_id, out LV2EventQueue? eventQueue))
+            if (!TryGetEventQueueByID(queue_id, out Lv2EventQueue? eventQueue))
             {
                 return CellESrch;
             }
@@ -148,7 +148,7 @@ namespace PS3Sharp.OS.Syscall
             ulong name = ppu.ReadArg<ulong>(Arg2);
 
             //Create a port
-            LV2EventPort eventPort = new(name, port_type, _memoryManager);
+            Lv2EventPort eventPort = new(name, port_type, _memoryManager);
             AddEventPort(eventPort.Handle, eventPort);
 
             //Write the handle
@@ -177,12 +177,12 @@ namespace PS3Sharp.OS.Syscall
 
             //Console.WriteLine($"[{ppu.ThreadName}] sys_event_port_connect_local -- eport_id = 0x{event_port_id:X8} -> event_queue_id = 0x{queue_id:X8}");
 
-            if (!TryGetEventPortByID(event_port_id, out LV2EventPort? eventPort))
+            if (!TryGetEventPortByID(event_port_id, out Lv2EventPort? eventPort))
             {
 				return CellESrch;
 			}
 
-			if (!TryGetEventQueueByID(queue_id, out LV2EventQueue? eventQueue))
+			if (!TryGetEventQueueByID(queue_id, out Lv2EventQueue? eventQueue))
 			{
 				return CellESrch;
 			}
@@ -199,12 +199,12 @@ namespace PS3Sharp.OS.Syscall
 
 			//Console.WriteLine($"[{ppu.ThreadName}]  sys_event_port_connect_ipc -- eport_id = 0x{event_port_id:X8} -> event_queue_id = 0x{ipc_key:X8}");
 
-			if (!TryGetEventPortByID(event_port_id, out LV2EventPort? eventPort))
+			if (!TryGetEventPortByID(event_port_id, out Lv2EventPort? eventPort))
 			{
 				return CellESrch;
 			}
 
-			if (!TryGetEventQueueByIPCkey(ipc_key, out LV2EventQueue? eventQueue))
+			if (!TryGetEventQueueByIPCkey(ipc_key, out Lv2EventQueue? eventQueue))
 			{
 				return CellESrch;
 			}
@@ -220,7 +220,7 @@ namespace PS3Sharp.OS.Syscall
 
             //Console.WriteLine($"[{ppu.ThreadName}]  sys_event_port_disconnect -- eport_id = 0x{event_port_id:X8}");
 
-            if (!TryGetEventPortByID(event_port_id, out LV2EventPort? eventPort))
+            if (!TryGetEventPortByID(event_port_id, out Lv2EventPort? eventPort))
             {
                 return CellESrch;
             }
@@ -237,7 +237,7 @@ namespace PS3Sharp.OS.Syscall
             ulong data2 = ppu.ReadArg<ulong>(Arg2);
             ulong data3 = ppu.ReadArg<ulong>(Arg3);
 
-            if (!TryGetEventPortByID(event_port_id, out LV2EventPort? eventPort))
+            if (!TryGetEventPortByID(event_port_id, out Lv2EventPort? eventPort))
             {
                 return CellESrch;
             }
@@ -249,12 +249,12 @@ namespace PS3Sharp.OS.Syscall
             return CellOk;
         }
 
-        internal bool TryGetEventQueueByID(uint id, [NotNullWhen(true)] out LV2EventQueue? eventQueue) => _eventQueues.TryGetValue(id, out eventQueue);
+        internal bool TryGetEventQueueByID(uint id, [NotNullWhen(true)] out Lv2EventQueue? eventQueue) => _eventQueues.TryGetValue(id, out eventQueue);
 
-        internal bool TryGetEventPortByID(uint id, [NotNullWhen(true)] out LV2EventPort? evenPort) => _eventPorts.TryGetValue(id, out evenPort);
+        internal bool TryGetEventPortByID(uint id, [NotNullWhen(true)] out Lv2EventPort? evenPort) => _eventPorts.TryGetValue(id, out evenPort);
 
         // Request may come from Cell Audio
-        internal void AddEventQueue(uint handle, LV2EventQueue eventQueue)
+        internal void AddEventQueue(uint handle, Lv2EventQueue eventQueue)
         {
             bool ok = _eventQueues.TryAdd(handle, eventQueue);
 
@@ -274,7 +274,7 @@ namespace PS3Sharp.OS.Syscall
             }
         }
 
-        private void AddEventPort(uint handle, LV2EventPort eventPort)
+        private void AddEventPort(uint handle, Lv2EventPort eventPort)
         {
             bool ok = _eventPorts.TryAdd(handle, eventPort);
 

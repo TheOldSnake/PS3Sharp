@@ -3,7 +3,7 @@ using PS3Sharp.Cell.Ppu;
 using PS3Sharp.Common;
 using PS3Sharp.FileSystem;
 using PS3Sharp.GuestMemory;
-using PS3Sharp.SFOLoader;
+using PS3Sharp.Sfo;
 using System.Collections.Immutable;
 using System.Runtime.InteropServices;
 using System.Text;
@@ -158,7 +158,7 @@ namespace PS3Sharp.OS.Modules
 
             string key = CellGameParamId[id];
 
-            if (_fileSystemManager.TryGetCurrentSFO(out SFO? sfo))
+            if (_fileSystemManager.TryGetCurrentSFO(out SfoLoader? sfo))
             {
                 if (sfo!.TryGetUInt(key, out uint value))
                 {
@@ -188,7 +188,7 @@ namespace PS3Sharp.OS.Modules
             _memoryManager.ClearVirtualMemory(bufferPtr, bufferSize);
             string key = CellGameParamId[id];
 
-            if (_fileSystemManager.TryGetCurrentSFO(out SFO? sfo))
+            if (_fileSystemManager.TryGetCurrentSFO(out SfoLoader? sfo))
             {
                 if (sfo!.TryGetString(key, out string? value))
                 {

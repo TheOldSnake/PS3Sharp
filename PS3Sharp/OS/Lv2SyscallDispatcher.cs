@@ -12,15 +12,15 @@ using static PS3Sharp.Cell.ErrorCode;
 
 namespace PS3Sharp.OS
 {
-    internal sealed partial class LV2SyscallDispatcher : IDisposable
+    internal sealed partial class Lv2SyscallDispatcher : IDisposable
     {
         private const int SyscallIdReg = 11;      // R11 contains syscall number
 
         private readonly ThreadManager _threadManager;
         private readonly MemoryManager _memoryManager;
         private readonly ModulePatcher _modulePatcher;
-        private readonly PRX.PRXManager _prxManager;
-        private readonly ImmutableDictionary<SyscallID, Func<PpuThread, ulong>> _syscallTable;
+        private readonly Prx.PrxManager _prxManager;
+        private readonly ImmutableDictionary<SyscallId, Func<PpuThread, ulong>> _syscallTable;
         private readonly ImmutableDictionary<uint, Func<PpuThread, ulong>> _moduleTable;
 
         // Syscall handlers
@@ -46,7 +46,7 @@ namespace PS3Sharp.OS
 
         // Module handlers
         internal SysPrxForUser SysPrxForUserHandler { get; }
-        internal SysLwMutex SysLwMutexHandler { get; }
+        internal SysLWMutex SysLwMutexHandler { get; }
         internal SysLwCond SysLwCondHandler { get; }
         internal CellGcmSys CellGcmSysHandler { get; }
         internal CellAudio CellAudioHandler { get; }
@@ -64,8 +64,8 @@ namespace PS3Sharp.OS
         internal CellSsl CellSslHandler { get; }
         internal CellIO CellIOHandler { get; }
 
-        internal LV2SyscallDispatcher(
-            PRX.PRXManager prxManager,
+        internal Lv2SyscallDispatcher(
+            Prx.PrxManager prxManager,
             ModulePatcher modulePatcher,
             ThreadManager threadManager, 
             MemoryManager memoryManager,      
@@ -128,15 +128,15 @@ namespace PS3Sharp.OS
 
         internal void DispatchSyscall(PpuThread ppu, uint lev)
         {
-            SyscallID id = (SyscallID)ppu.ReadArg<uint>(SyscallIdReg);
+            SyscallId id = (SyscallId)ppu.ReadArg<uint>(SyscallIdReg);
 
-            if (id == SyscallID.ModuleCall)
+            if (id == SyscallId.ModuleCall)
             {
                 DispatchModule(ppu);
                 return;
             }
 
-            if (id == SyscallID.CellGCMCallback)
+            if (id == SyscallId.CellGCMCallback)
             {
                 ulong result = CellGcmSysHandler.CellGcmCallback(ppu);
                 ppu.Return(result);

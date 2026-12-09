@@ -1,31 +1,31 @@
 using PS3Sharp.Cell.Ppu;
 using PS3Sharp.Common;
 using PS3Sharp.GuestMemory;
-using PS3Sharp.OS.LV2;
+using PS3Sharp.OS.Lv2;
 using System.Collections.Concurrent;
 
 using static PS3Sharp.Cell.Arguments;
 using static PS3Sharp.Cell.ErrorCode;
-using static PS3Sharp.OS.LV2.LV2LwMutex;
+using static PS3Sharp.OS.Lv2.Lv2LWMutex;
 
 namespace PS3Sharp.OS.Modules
 {
 
     // This is for sys_lwmutex module, not _sys_lwmutex (the syscalls)
-    internal sealed class SysLwMutex
+    internal sealed class SysLWMutex
     {
         private readonly MemoryManager _memoryManager;
-        private readonly ConcurrentDictionary<uint, LV2LwMutex> _lwMutexes = [];
+        private readonly ConcurrentDictionary<uint, Lv2LWMutex> _lwMutexes = [];
 
-        internal SysLwMutex(MemoryManager memoryManager)
+        internal SysLWMutex(MemoryManager memoryManager)
         {
             _memoryManager = memoryManager;
         }
 
         internal ulong SysLWmutexCreate(PpuThread ppu)
         {
-            GuestPtr<LwMutex> lwmutex_ptr = ppu.ReadArg<GuestPtr<LwMutex>>(Arg0);
-            GuestPtr<LwMutexAttrib> attribute_ptr = ppu.ReadArg<GuestPtr<LwMutexAttrib>>(Arg1);
+            GuestPtr<LWMutex> lwmutex_ptr = ppu.ReadArg<GuestPtr<LWMutex>>(Arg0);
+            GuestPtr<LWMutexAttrib> attribute_ptr = ppu.ReadArg<GuestPtr<LWMutexAttrib>>(Arg1);
 
             if (lwmutex_ptr.IsNullPtr || attribute_ptr.IsNullPtr)
             {
@@ -35,8 +35,8 @@ namespace PS3Sharp.OS.Modules
 
             uint id = _memoryManager.GetHandle();
 
-            LwMutexAttrib attribute = _memoryManager.Read<LwMutexAttrib>(attribute_ptr);
-            LwMutex lwmutex = _memoryManager.Read<LwMutex>(lwmutex_ptr);
+            LWMutexAttrib attribute = _memoryManager.Read<LWMutexAttrib>(attribute_ptr);
+            LWMutex lwmutex = _memoryManager.Read<LWMutex>(lwmutex_ptr);
 
             lwmutex.Owner = 0xFFFFFFFF; //-1 = free
             lwmutex.Waiter = 0;
@@ -44,11 +44,11 @@ namespace PS3Sharp.OS.Modules
             lwmutex.RecursiveCount = 0;
             lwmutex.SleepQueue = id;    // Store the handle in the "SleepQueue" 
 
-            _memoryManager.Write<LwMutex>(lwmutex_ptr, lwmutex);
+            _memoryManager.Write<LWMutex>(lwmutex_ptr, lwmutex);
 
             //Console.WriteLine($"[SysLwMutex] sys_lwmutex_create id: 0x{id:X8}");
 
-            LV2LwMutex mutex = new(lwmutex_ptr, attribute, _memoryManager);
+            Lv2LWMutex mutex = new(lwmutex_ptr, attribute, _memoryManager);
             AddLWMutex(id, mutex);
 
             return CellOk;
@@ -56,15 +56,15 @@ namespace PS3Sharp.OS.Modules
 
         internal ulong SysLWmutexLock(PpuThread ppu)
         {
-            GuestPtr<LwMutex> lwmutex_ptr = ppu.ReadArg<GuestPtr<LwMutex>>(Arg0);
+            GuestPtr<LWMutex> lwmutex_ptr = ppu.ReadArg<GuestPtr<LWMutex>>(Arg0);
             ulong us_timeout = ppu.ReadArg<ulong>(Arg1);
 
-            LwMutex mutex = _memoryManager.Read<LwMutex>(lwmutex_ptr);
+            LWMutex mutex = _memoryManager.Read<LWMutex>(lwmutex_ptr);
             uint id = mutex.SleepQueue;
 
             //Console.WriteLine($"[SysLwMutex] sys_lwmutex_lock id: 0x{id:X8}");
 
-            if (GetLWMutex(id, out LV2LwMutex? lwmutex))
+            if (GetLWMutex(id, out Lv2LWMutex? lwmutex))
             {
                 return lwmutex.Lock(ppu, us_timeout);
             }
@@ -76,14 +76,14 @@ namespace PS3Sharp.OS.Modules
 
         internal ulong SysLWmutexTryLock(PpuThread ppu)
         {
-            GuestPtr<LwMutex> lwmutex_ptr = ppu.ReadArg<GuestPtr<LwMutex>>(Arg0);
+            GuestPtr<LWMutex> lwmutex_ptr = ppu.ReadArg<GuestPtr<LWMutex>>(Arg0);
 
-            LwMutex mutex = _memoryManager.Read<LwMutex>(lwmutex_ptr);
+            LWMutex mutex = _memoryManager.Read<LWMutex>(lwmutex_ptr);
             uint id = mutex.SleepQueue;
 
             //Console.WriteLine($"[SysLwMutex] sys_lwmutex_trylock id: 0x{id:X8}");
 
-            if (GetLWMutex(id, out LV2LwMutex? lwmutex))
+            if (GetLWMutex(id, out Lv2LWMutex? lwmutex))
             {
                 return lwmutex.TryLock(ppu);
 
@@ -96,14 +96,14 @@ namespace PS3Sharp.OS.Modules
 
         internal ulong SysLWmutexUnlock(PpuThread ppu)
         {
-            GuestPtr<LwMutex> lwmutex_ptr = ppu.ReadArg<GuestPtr<LwMutex>>(Arg0);
+            GuestPtr<LWMutex> lwmutex_ptr = ppu.ReadArg<GuestPtr<LWMutex>>(Arg0);
 
-            LwMutex mutex = _memoryManager.Read<LwMutex>(lwmutex_ptr);
+            LWMutex mutex = _memoryManager.Read<LWMutex>(lwmutex_ptr);
             uint id = mutex.SleepQueue;
 
             //Console.WriteLine($"[SysLwMutex] sys_lwmutex_unlock id: 0x{id:X8}");
 
-            if (GetLWMutex(id, out LV2LwMutex? lwmutex))
+            if (GetLWMutex(id, out Lv2LWMutex? lwmutex))
             {
                 return lwmutex.Unlock();
 
@@ -116,9 +116,9 @@ namespace PS3Sharp.OS.Modules
 
         internal ulong SysLWmutexDestroy(PpuThread ppu)
         {
-            GuestPtr<LwMutex> lwmutex_ptr = ppu.ReadArg<GuestPtr<LwMutex>>(Arg0);
+            GuestPtr<LWMutex> lwmutex_ptr = ppu.ReadArg<GuestPtr<LWMutex>>(Arg0);
 
-            LwMutex mutex = _memoryManager.Read<LwMutex>(lwmutex_ptr);
+            LWMutex mutex = _memoryManager.Read<LWMutex>(lwmutex_ptr);
             uint id = mutex.SleepQueue;
 
             //Console.WriteLine($"[SysLwMutex] sys_lwmutex_destroy id: 0x{id:X8}");
@@ -127,9 +127,9 @@ namespace PS3Sharp.OS.Modules
             return CellOk;
         }
 
-        internal bool GetLWMutex(uint id, out LV2LwMutex? mutex) => _lwMutexes.TryGetValue(id, out mutex);
+        internal bool GetLWMutex(uint id, out Lv2LWMutex? mutex) => _lwMutexes.TryGetValue(id, out mutex);
 
-        private void AddLWMutex(uint id, LV2LwMutex mutex)
+        private void AddLWMutex(uint id, Lv2LWMutex mutex)
         {
             bool success = _lwMutexes.TryAdd(id, mutex);
 

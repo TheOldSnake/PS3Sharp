@@ -8,11 +8,11 @@ using System.Diagnostics.CodeAnalysis;
 using System.Runtime.InteropServices;
 using static PS3Sharp.Cell.ErrorCode;
 
-namespace PS3Sharp.OS.LV2
+namespace PS3Sharp.OS.Lv2
 {
     // This implementation is under the assumption that this is very similar to LV2Cond,
     // But it uses LWMutex instead of Mutex
-    internal sealed class LV2LwCond
+    internal sealed class Lv2LWCond
     {
         [StructLayout(LayoutKind.Sequential)]
         internal struct LWCondAttribute : IPS3Struct
@@ -21,23 +21,23 @@ namespace PS3Sharp.OS.LV2
         }
 
         [StructLayout(LayoutKind.Sequential)]
-        internal struct LwCond : IPS3Struct
+        internal struct LWCond : IPS3Struct
         {
-            internal BigEndianGuestPtr<LV2LwMutex.LwMutex> LwMutex;
+            internal BigEndianGuestPtr<Lv2LWMutex.LWMutex> LWMutex;
             internal BigEndian<uint> Id;
         }
 
         private readonly MemoryManager _memoryManager;
-        private readonly SysLwMutex _sysLwMutex;
-        private readonly ConcurrentDictionary<uint, LV2CondWaiter> _threadCondWaiters = [];
-        private readonly List<LV2CondWaiter> _waiters = [];
-        private readonly GuestPtr<LwCond> _instancePtr;
-        private readonly GuestPtr<LV2LwMutex.LwMutex> _mutexPtr;
+        private readonly SysLWMutex _sysLwMutex;
+        private readonly ConcurrentDictionary<uint, Lv2CondWaiter> _threadCondWaiters = [];
+        private readonly List<Lv2CondWaiter> _waiters = [];
+        private readonly GuestPtr<LWCond> _instancePtr;
+        private readonly GuestPtr<Lv2LWMutex.LWMutex> _mutexPtr;
         private readonly LWCondAttribute _attribute;
 
         internal uint Handle { get; }
 
-        internal LV2LwCond(GuestPtr<LwCond> condPtr, GuestPtr<LV2LwMutex.LwMutex> mutexPtr, LWCondAttribute attribute, SysLwMutex sysLwMutexHandler, MemoryManager memoryManager)
+        internal Lv2LWCond(GuestPtr<LWCond> condPtr, GuestPtr<Lv2LWMutex.LWMutex> mutexPtr, LWCondAttribute attribute, SysLWMutex sysLwMutexHandler, MemoryManager memoryManager)
         {
             _instancePtr = condPtr;
             _mutexPtr = mutexPtr;
@@ -48,11 +48,11 @@ namespace PS3Sharp.OS.LV2
             Handle = _memoryManager.GetHandle();
         }
 
-        internal bool TryGetLWMutex([NotNullWhen(true)] out LV2LwMutex? lv2lwmutex)
+        internal bool TryGetLWMutex([NotNullWhen(true)] out Lv2LWMutex? lv2lwmutex)
         {
-            LwCond cond = _memoryManager.Read<LwCond>(_instancePtr);
-            GuestPtr<LV2LwMutex.LwMutex> lwmutexPtr = cond.LwMutex;
-            LV2LwMutex.LwMutex lwmutex = _memoryManager.Read<LV2LwMutex.LwMutex>(lwmutexPtr);
+            LWCond cond = _memoryManager.Read<LWCond>(_instancePtr);
+            GuestPtr<Lv2LWMutex.LWMutex> lwmutexPtr = cond.LWMutex;
+            Lv2LWMutex.LWMutex lwmutex = _memoryManager.Read<Lv2LWMutex.LWMutex>(lwmutexPtr);
             uint id = lwmutex.SleepQueue;
 
             return _sysLwMutex.GetLWMutex(id, out lv2lwmutex);
@@ -60,7 +60,7 @@ namespace PS3Sharp.OS.LV2
 
         internal ulong Wait(PpuThread ppu, ulong us_timeout = 0)
         {
-            if (!TryGetLWMutex(out LV2LwMutex? lv2lwmutex))
+            if (!TryGetLWMutex(out Lv2LWMutex? lv2lwmutex))
             {
                 return CellESrch;
             }
@@ -71,7 +71,7 @@ namespace PS3Sharp.OS.LV2
             }
 
             // Add the thread to the wait list
-            LV2CondWaiter waiter = GetThreadCondWaiter(ppu.ThreadID);
+            Lv2CondWaiter waiter = GetThreadCondWaiter(ppu.ThreadID);
 
             lock (_waiters)
             {
@@ -117,7 +117,7 @@ namespace PS3Sharp.OS.LV2
         {
             lock (_waiters)
             {
-                LV2CondWaiter? waiter = _waiters.FirstOrDefault();
+                Lv2CondWaiter? waiter = _waiters.FirstOrDefault();
                 waiter?.Event.Set();
             }
 
@@ -128,7 +128,7 @@ namespace PS3Sharp.OS.LV2
         {
             lock (_waiters)
             {
-                foreach (LV2CondWaiter? waiter in _waiters)
+                foreach (Lv2CondWaiter? waiter in _waiters)
                 {
                     waiter.Event.Set();
                 }
@@ -137,7 +137,7 @@ namespace PS3Sharp.OS.LV2
             return CellOk;
         }
 
-        private static bool InterruptableWait(PpuThread ppu, LV2CondWaiter waiter)
+        private static bool InterruptableWait(PpuThread ppu, Lv2CondWaiter waiter)
         {
             // Return true if the event is set, false if the thread was interrupted
             while (true)
@@ -158,16 +158,16 @@ namespace PS3Sharp.OS.LV2
             }
         }
 
-        private LV2CondWaiter GetThreadCondWaiter(uint threadID)
+        private Lv2CondWaiter GetThreadCondWaiter(uint threadID)
         {
             // Look up the condWaiter instance in the dictionary
-            if (_threadCondWaiters.TryGetValue(threadID, out LV2CondWaiter? waiter))
+            if (_threadCondWaiters.TryGetValue(threadID, out Lv2CondWaiter? waiter))
             {
                 return waiter;
             }
 
             // If it does not exist create one and add it
-            LV2CondWaiter condWaiter = new(threadID);
+            Lv2CondWaiter condWaiter = new(threadID);
             bool success = _threadCondWaiters.TryAdd(threadID, condWaiter);
 
             if (!success)

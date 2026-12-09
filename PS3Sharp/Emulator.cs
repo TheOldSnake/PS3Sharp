@@ -7,7 +7,7 @@ using PS3Sharp.FileSystem;
 using PS3Sharp.GuestMemory;
 using PS3Sharp.OS;
 using PS3Sharp.OS.Modules;
-using PS3Sharp.PRX;
+using PS3Sharp.Prx;
 using static PS3Sharp.Elf.ElfDefinitions;
 
 namespace PS3Sharp
@@ -18,12 +18,12 @@ namespace PS3Sharp
         private readonly ModulePatcher _modulePatcher;
         private readonly MemoryManager _memoryManager;
         private readonly ThreadManager _threadManager;
-        private readonly PRXManager _prxManager;
+        private readonly PrxManager _prxManager;
         private readonly FileSystemManager _fileSystemManager;
         private readonly RsxSubsystem _rsxSubSystem;
         private readonly CellPad _cellPad;
         private readonly CellGame _cellGame;
-        private readonly LV2SyscallDispatcher _lv2SyscallDispatcher;
+        private readonly Lv2SyscallDispatcher _lv2SyscallDispatcher;
         private readonly PpuRecompiler _ppuRecompiler;
 
         internal Emulator()

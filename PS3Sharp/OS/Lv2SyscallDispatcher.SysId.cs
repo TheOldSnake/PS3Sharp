@@ -2,11 +2,11 @@
 
 namespace PS3Sharp.OS
 {
-    internal sealed partial class LV2SyscallDispatcher
+    internal sealed partial class Lv2SyscallDispatcher
     {
-        public enum SyscallID : uint
+        public enum SyscallId : uint
         {
-            SysProcessGetPID = 0x001,
+            SysProcessGetPId = 0x001,
             SysProcessExit = 0x003,
             SysProcessExit2 = 0x016,
             SysProcessIsSPULockLineReservationAddress = 0x00E,
@@ -126,7 +126,7 @@ namespace PS3Sharp.OS
 
             // sys_prx
             SysPRXLoadModule = 0x1E0,
-            SysPRXGetModuleIDByName = 0x1F0,
+            SysPRXGetModuleIdByName = 0x1F0,
 
             // sys_storage
             SysStorageOpen = 0x258,
@@ -144,7 +144,7 @@ namespace PS3Sharp.OS
 
             // debug
             SysDbgPpuExceptionHandler = 0x3DC,
-            CellGCMCallback = CellGcmSys.RSXCallbackSysID,
+            CellGCMCallback = CellGcmSys.RSXCallbackSysId,
             ModuleCall = ModulePatcher.ModuleCallSysId
         }
     }

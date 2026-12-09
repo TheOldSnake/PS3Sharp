@@ -5,9 +5,9 @@ using PS3Sharp.GuestMemory;
 using System.Runtime.InteropServices;
 using static PS3Sharp.Cell.ErrorCode;
 
-namespace PS3Sharp.OS.LV2
+namespace PS3Sharp.OS.Lv2
 {
-    internal sealed class LV2Mutex
+    internal sealed class Lv2Mutex
     {
         internal const uint SysSyncRecursive = 0x10;
         internal const uint SysSyncNotRecursive = 0x20;
@@ -34,7 +34,7 @@ namespace PS3Sharp.OS.LV2
         internal bool IsEntered => Monitor.IsEntered(_mutex);
         private bool IsRecursive => _attribute.protocol == SysSyncRecursive;
 
-        internal LV2Mutex(SysMutexAttribute attribute, MemoryManager memoryManager)
+        internal Lv2Mutex(SysMutexAttribute attribute, MemoryManager memoryManager)
         {
             _attribute = attribute;
             _memoryManager = memoryManager;

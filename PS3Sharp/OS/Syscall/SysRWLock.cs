@@ -1,19 +1,19 @@
 using PS3Sharp.Cell.Ppu;
 using PS3Sharp.Common;
 using PS3Sharp.GuestMemory;
-using PS3Sharp.OS.LV2;
+using PS3Sharp.OS.Lv2;
 using System.Collections.Concurrent;
 using System.Diagnostics.CodeAnalysis;
 using static PS3Sharp.Cell.Arguments;
 using static PS3Sharp.Cell.ErrorCode;
-using static PS3Sharp.OS.LV2.LV2RWLock;
+using static PS3Sharp.OS.Lv2.Lv2RWLock;
 
 namespace PS3Sharp.OS.Syscall
 {
     internal sealed class SysRWLock
     {
         private readonly MemoryManager _memoryManager;
-        private readonly ConcurrentDictionary<uint, LV2RWLock> _readWtrieLocks = [];
+        private readonly ConcurrentDictionary<uint, Lv2RWLock> _readWtrieLocks = [];
 
         internal SysRWLock(MemoryManager memoryManager)
         {
@@ -26,7 +26,7 @@ namespace PS3Sharp.OS.Syscall
             GuestPtr<SysRWLockAttribute> attribut_ptr = ppu.ReadArg<GuestPtr<SysRWLockAttribute>>(Arg1);
 
             SysRWLockAttribute attribute = _memoryManager.Read<SysRWLockAttribute>(attribut_ptr);
-            LV2RWLock rwlock = new(attribute, _memoryManager);
+            Lv2RWLock rwlock = new(attribute, _memoryManager);
             AddRWLock(rwlock.Handle, rwlock);
 
             _memoryManager.Write<BigEndian<uint>>(id_ptr, rwlock.Handle);
@@ -47,7 +47,7 @@ namespace PS3Sharp.OS.Syscall
             uint id = ppu.ReadArg<uint>(Arg0);
             ulong us_timeout = ppu.ReadArg<ulong>(Arg1);
 
-            if (TryGetRWLock(id, out LV2RWLock? rwlock))
+            if (TryGetRWLock(id, out Lv2RWLock? rwlock))
             {
                 return rwlock.RLock(ppu, us_timeout);
 
@@ -62,7 +62,7 @@ namespace PS3Sharp.OS.Syscall
         {
             uint id = ppu.ReadArg<uint>(Arg0);
 
-            if (TryGetRWLock(id, out LV2RWLock? rwlock))
+            if (TryGetRWLock(id, out Lv2RWLock? rwlock))
             {
                 return rwlock.TryRLock();
 
@@ -76,7 +76,7 @@ namespace PS3Sharp.OS.Syscall
         internal ulong SysRWLockRUnlock(PpuThread ppu)
         {
             uint id = ppu.ReadArg<uint>(Arg0);
-            if (TryGetRWLock(id, out LV2RWLock? rwlock))
+            if (TryGetRWLock(id, out Lv2RWLock? rwlock))
             {
                 return rwlock.RUnlock();
 
@@ -92,7 +92,7 @@ namespace PS3Sharp.OS.Syscall
             uint id = ppu.ReadArg<uint>(Arg0);
             ulong us_timeout = ppu.ReadArg<ulong>(Arg1);
 
-            if (TryGetRWLock(id, out LV2RWLock? rwlock))
+            if (TryGetRWLock(id, out Lv2RWLock? rwlock))
             {
                 return rwlock.WLock(ppu, us_timeout);
 
@@ -107,7 +107,7 @@ namespace PS3Sharp.OS.Syscall
         {
             uint id = ppu.ReadArg<uint>(Arg0);
 
-            if (TryGetRWLock(id, out LV2RWLock? rwlock))
+            if (TryGetRWLock(id, out Lv2RWLock? rwlock))
             {
                 return rwlock.TryWLock();
 
@@ -122,7 +122,7 @@ namespace PS3Sharp.OS.Syscall
         {
             uint id = ppu.ReadArg<uint>(Arg0);
 
-            if (TryGetRWLock(id, out LV2RWLock? rwlock))
+            if (TryGetRWLock(id, out Lv2RWLock? rwlock))
             {
                 return rwlock.WUnlock();
 
@@ -133,9 +133,9 @@ namespace PS3Sharp.OS.Syscall
             }
         }
 
-        internal bool TryGetRWLock(uint id, [NotNullWhen(true)] out LV2RWLock? rwlock) => _readWtrieLocks.TryGetValue(id, out rwlock);
+        internal bool TryGetRWLock(uint id, [NotNullWhen(true)] out Lv2RWLock? rwlock) => _readWtrieLocks.TryGetValue(id, out rwlock);
 
-        private void AddRWLock(uint id, LV2RWLock rwlock)
+        private void AddRWLock(uint id, Lv2RWLock rwlock)
         {
             bool success = _readWtrieLocks.TryAdd(id, rwlock);
 
