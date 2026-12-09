@@ -24,7 +24,7 @@ namespace PS3Sharp.OS
         private readonly ImmutableDictionary<uint, Func<PpuThread, ulong>> _moduleTable;
 
         // Syscall handlers
-        internal SysTTY SysTTYHandler { get; }
+        internal SysTty SysTTYHandler { get; }
         internal SysEvent SysEventHandler { get; }
         internal SysEventFlag SysEventFlagHandler { get; }
         internal SysFs SysFsHandler { get; }

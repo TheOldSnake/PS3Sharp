@@ -6,7 +6,7 @@ using static PS3Sharp.Cell.ErrorCode;
 
 namespace PS3Sharp.OS.Syscall
 {
-    internal sealed class SysTTY
+    internal sealed class SysTty
     {
         internal const uint Stdout = 1;
         internal const uint Stderr = 2;
@@ -14,7 +14,7 @@ namespace PS3Sharp.OS.Syscall
         private readonly StreamWriter _ttyOutputFile = File.AppendText("tty.txt");
         private static readonly bool LogTTY = false;    // TODO: Make it configurable
 
-        internal SysTTY(MemoryManager memoryManager)
+        internal SysTty(MemoryManager memoryManager)
         {
             _memoryManager = memoryManager;
         }
