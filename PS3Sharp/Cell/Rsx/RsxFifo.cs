@@ -15,7 +15,7 @@ namespace PS3Sharp.Cell.Rsx
             RsxFifoCommand fifo = new(command, parameterAddress, _memoryManager);
 
             // Update get
-            ctrl.Get += command.MethodCount * 4;
+            ctrl.Get += (uint)command.MethodCount * 4;
 
             // TODO: Lookup table
             while (!fifo.IsCompleted)
@@ -1163,7 +1163,7 @@ namespace PS3Sharp.Cell.Rsx
         // Sets texture offset
         private void TexOffset(ref RsxFifoCommand fifo)
         {
-            uint location = (fifo.CurrentCommand - Nv40TclTexOffset0) >> 5;
+            int location = (fifo.CurrentCommand - Nv40TclTexOffset0) >> 5;
             uint offset = fifo.ReadNextParameter();
 
             CurrentState.Textures[location].Offset = offset;
@@ -1172,7 +1172,7 @@ namespace PS3Sharp.Cell.Rsx
 
         private void TexFormat(ref RsxFifoCommand fifo)
         {
-            uint location = (fifo.CurrentCommand - Nv40TclTexFormat0) >> 5;
+            int location = (fifo.CurrentCommand - Nv40TclTexFormat0) >> 5;
             uint format = fifo.ReadNextParameter();
 
             // Texture format contains a bunch of stuff
@@ -1183,14 +1183,14 @@ namespace PS3Sharp.Cell.Rsx
 
         private void TesSwizzle(ref RsxFifoCommand fifo)
         {
-            uint location = (fifo.CurrentCommand - Nv40TclTexSwizzle0) >> 5;
+            int location = (fifo.CurrentCommand - Nv40TclTexSwizzle0) >> 5;
             uint swzzle = fifo.ReadNextParameter();
             CurrentState.Textures[location].SwizzleValue = swzzle;
         }
 
         private void TexSize0(ref RsxFifoCommand fifo)
         {
-            uint location = (fifo.CurrentCommand - Nv40TclTexSize00) >> 5;
+            int location = (fifo.CurrentCommand - Nv40TclTexSize00) >> 5;
             uint size = fifo.ReadNextParameter();
             uint height = size & 0xFFFF;
             uint width = (size >> 16) & 0xFFFF;
@@ -1200,7 +1200,7 @@ namespace PS3Sharp.Cell.Rsx
 
         private void TexSize1(ref RsxFifoCommand fifo)
         {
-            uint location = (fifo.CurrentCommand - Nv40TclTexSize10) >> 2;
+            int location = (fifo.CurrentCommand - Nv40TclTexSize10) >> 2;
             uint pitch_depth = fifo.ReadNextParameter();
             uint pitch = pitch_depth & 0xFFFF;
             uint depth = (pitch_depth >> 20) & 0xFFF;
@@ -1210,7 +1210,7 @@ namespace PS3Sharp.Cell.Rsx
 
         private void TexEnable(ref RsxFifoCommand fifo)
         {
-            uint location = (fifo.CurrentCommand - Nv40TclTexEnable0) >> 5;
+            int location = (fifo.CurrentCommand - Nv40TclTexEnable0) >> 5;
             uint value = fifo.ReadNextParameter();
             bool isEnabled = (value >> 31) == 1;
             CurrentState.Textures[location].IsEnabled = isEnabled;
@@ -1220,14 +1220,14 @@ namespace PS3Sharp.Cell.Rsx
 
         private void TexFilter(ref RsxFifoCommand fifo)
         {
-            uint location = (fifo.CurrentCommand - Nv40TclTexFilter0) >> 5;
+            int location = (fifo.CurrentCommand - Nv40TclTexFilter0) >> 5;
             uint filter = fifo.ReadNextParameter();
             CurrentState.Textures[location].Filter = filter;
         }
 
         private void TexWrap(ref RsxFifoCommand fifo)
         {
-            uint location = (fifo.CurrentCommand - Nv40TclTexWrap0) >> 5;
+            int location = (fifo.CurrentCommand - Nv40TclTexWrap0) >> 5;
             uint wrap = fifo.ReadNextParameter();
             CurrentState.Textures[location].Wrap = wrap;
         }
@@ -1240,7 +1240,7 @@ namespace PS3Sharp.Cell.Rsx
         private void VertexFormat(ref RsxFifoCommand fifo)
         {
             // Verex Buffer format
-            uint location = (fifo.CurrentCommand - Nv40TclVtxfmt0) >> 2;
+            int location = (fifo.CurrentCommand - Nv40TclVtxfmt0) >> 2;
 
             uint format = fifo.ReadNextParameter();
             RsxVertexFormatType type = (RsxVertexFormatType)(format & 0xF);
@@ -1260,7 +1260,7 @@ namespace PS3Sharp.Cell.Rsx
 
         private void VertexBufferAddress(ref RsxFifoCommand fifo)
         {   //Vertex Buffer Address
-            uint location = (fifo.CurrentCommand - Nv40TclVtxbufAddress0) >> 2;
+            int location = (fifo.CurrentCommand - Nv40TclVtxbufAddress0) >> 2;
             uint offset = fifo.ReadNextParameter();
             uint isEA = offset >> 31;
             CurrentState.VertexBuffers[location].BufferAddress = OffsetToAddress(offset & 0x7FFFFFFF, isEA);
@@ -1270,7 +1270,7 @@ namespace PS3Sharp.Cell.Rsx
 
         private void VertexImmediate4F(ref RsxFifoCommand fifo)
         {
-            uint location = (fifo.CurrentCommand - Nv40TclVtxAttr4f0) >> 4;
+            int location = (fifo.CurrentCommand - Nv40TclVtxAttr4f0) >> 4;
 
             // Assuming that X, Y, Z, W are always provided. Othwerise we need to split this into 4 commands.
             float x = Unsafe.BitCast<uint, float>(fifo.ReadNextParameter());
@@ -1292,7 +1292,7 @@ namespace PS3Sharp.Cell.Rsx
 
         private void VertexImmediate2F(ref RsxFifoCommand fifo)
         {
-            uint location = (fifo.CurrentCommand - Nv40TclVtxAttr2f0) >> 3;
+            int location = (fifo.CurrentCommand - Nv40TclVtxAttr2f0) >> 3;
 
             // Assuming that X, Y are always provided. Othwerise we need to split this into 2 commands.
             float x = Unsafe.BitCast<uint, float>(fifo.ReadNextParameter());

@@ -9,13 +9,13 @@ namespace PS3Sharp.Cell.Rsx
         {
             private readonly MemoryManager _memoryManager;
             private readonly uint _baseAddress;
-            private readonly uint _increment;
-            private uint _currentIndex;
+            private readonly int _increment;
+            private int _currentIndex;
             private bool _isCleared;
 
             internal RsxCommand BaseCommand { get; }
-            internal uint CurrentCommand { get; private set; }
-            internal uint ParameterCount { get; }
+            internal int CurrentCommand { get; private set; }
+            internal int ParameterCount { get; }
 
             internal readonly bool IsCompleted => _currentIndex >= ParameterCount || _isCleared;
 
@@ -23,7 +23,7 @@ namespace PS3Sharp.Cell.Rsx
             {
                 _memoryManager = memoryManager;
                 _baseAddress = address;
-                _increment = BaseCommand.NonIncrement ? 0U : 4U;
+                _increment = BaseCommand.NonIncrement ? 0 : 4;
 
                 BaseCommand = command;
                 CurrentCommand = BaseCommand.MethodRegister;
@@ -37,12 +37,12 @@ namespace PS3Sharp.Cell.Rsx
             internal uint ReadNextParameter()
             {
                 // Bounds check
-                if (_currentIndex >= ParameterCount)
+                if (_currentIndex >= ParameterCount || _currentIndex < 0)
                 {
                     throw new IndexOutOfRangeException($"[RsxFifo] IndexOutOfRangeException: ParameterCount = {ParameterCount} _currentIndex = {_currentIndex}");
                 }
 
-                uint parameter = _memoryManager.Read<BigEndian<uint>>(_baseAddress + (_currentIndex * 4));
+                uint parameter = _memoryManager.Read<BigEndian<uint>>(_baseAddress + ((uint)_currentIndex * 4));
                 _currentIndex++;
 
                 return parameter;

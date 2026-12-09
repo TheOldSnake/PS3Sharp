@@ -37,7 +37,7 @@ namespace PS3Sharp.Cell.Rsx
         {
             internal BigEndian<uint> Put;        /* member for accessing the PUT register */
             internal BigEndian<uint> Get;        /* member for accessing the GET register */
-            internal BigEndian<uint> Ref;		   /* member for accessing the REF register. Initial value is 0xFFFFFFFF */
+            internal BigEndian<uint> Ref;		 /* member for accessing the REF register. Initial value is 0xFFFFFFFF */
         }
 
         internal sealed class RsxFrameBuffer
@@ -274,7 +274,7 @@ namespace PS3Sharp.Cell.Rsx
                 while (ctrl->Get != ctrl->Put)
                 {
                     uint currentAddress = _cellGcmSys.IoToEa(ctrl->Get);
-                    uint instruction = _memoryManager.ReadRSXInstruction(currentAddress);
+                    int instruction = _memoryManager.ReadRSXInstruction(currentAddress);
                     RsxCommand CurrentCommand = new()
                     {
                         Raw = instruction
@@ -285,7 +285,7 @@ namespace PS3Sharp.Cell.Rsx
                     // Jump
                     if (CurrentCommand.Jump)
                     {
-                        ctrl->Get = instruction & 0x1ffffffc;
+                        ctrl->Get = (uint)(instruction & 0x1ffffffc);
                         // Console.WriteLine($"[RSX] Jump to 0x{ctrl.Get:X}");
                         continue;
                     }
@@ -294,7 +294,7 @@ namespace PS3Sharp.Cell.Rsx
                     if (CurrentCommand.Call)
                     {
                         _callStack.Push(ctrl->Get);
-                        ctrl->Get = instruction & 0x1ffffffc;
+                        ctrl->Get = (uint)(instruction & 0x1ffffffc);
                         // Console.WriteLine($"[RSX] Call to 0x{(instruction & 0x1ffffffc):X}");
                         continue;
                     }

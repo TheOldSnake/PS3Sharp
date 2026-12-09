@@ -39,9 +39,9 @@ namespace PS3Sharp.GuestMemory
             return instruction;
         }
 
-        internal uint ReadRSXInstruction(uint virtualAddress)
+        internal int ReadRSXInstruction(uint virtualAddress)
         {
-            BigEndian<uint> instruction = Read<BigEndian<uint>>(virtualAddress);
+            BigEndian<int> instruction = Read<BigEndian<int>>(virtualAddress);
             return instruction;
         }
 
