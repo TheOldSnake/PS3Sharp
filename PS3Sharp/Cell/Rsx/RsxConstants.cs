@@ -76,16 +76,7 @@
             B = 3,
         }
 
-        // Constant masks/shifts based on PSL1GHT
-        internal const int RsxMethodFlagNoIncrement = 0x40000000;
-        internal const int RsxMethodFlagJump = 0x20000000;
-        internal const int RsxMethodFlagCall = 0x00000002;
-        internal const int RsxMethodFlagReturn = 0x00020000;
-        internal const int RsxMaxMethodCount = 0x000007FF;
-        internal const int RsxMethodCountShift = 18;
-        internal const int RsxSubchannelShift = 13;
-
-        // Commands values:
+        // Commands
 
         internal const int Nv40TclNop = 0x00000100;
         internal const int Nv40TclVtxCacheInvalidate = 0x00001714;
