@@ -5,6 +5,7 @@ using PS3Sharp.GuestMemory;
 using PS3Sharp.OS.Modules;
 using System.Collections.Concurrent;
 using System.Diagnostics.CodeAnalysis;
+using System.Runtime.CompilerServices;
 using System.Runtime.InteropServices;
 using static PS3Sharp.Cell.ErrorCode;
 
@@ -17,7 +18,7 @@ namespace PS3Sharp.OS.Lv2
         [StructLayout(LayoutKind.Sequential)]
         internal struct LWCondAttribute : IPS3Struct
         {
-            internal InlineData.InlineArray8<byte> Name;
+            internal InlineArray8<byte> Name;
         }
 
         [StructLayout(LayoutKind.Sequential)]

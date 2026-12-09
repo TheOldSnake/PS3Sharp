@@ -3,9 +3,11 @@ using PS3Sharp.Cell.Ppu;
 using PS3Sharp.Common;
 using PS3Sharp.GuestMemory;
 using System.Collections.Concurrent;
+using System.Runtime.CompilerServices;
 using System.Text;
 using static PS3Sharp.Cell.Arguments;
 using static PS3Sharp.Cell.ErrorCode;
+using static PS3Sharp.Cell.Ppu.PpuThread;
 
 namespace PS3Sharp.OS.Syscall
 {
@@ -52,14 +54,20 @@ namespace PS3Sharp.OS.Syscall
 
         internal struct StorageDeviceInfo : IPS3Struct
         {
-            internal InlineData.InlineArray32<byte> Name;
+            internal Name Name;
             internal BigEndian<uint> Zero;
             internal BigEndian<uint> Zero2;
             internal BigEndian<ulong> SectorCount;
             internal BigEndian<uint> SectorSize;
             internal BigEndian<uint> One;
-            internal InlineData.InlineArray8<byte> Flags;
+            internal InlineArray8<byte> Flags;
         };
+
+        [InlineArray(32)]
+        internal struct Name
+        {
+            private byte _element;
+        }
 
         private readonly MemoryManager _memoryManager;
         private readonly ConcurrentDictionary<uint, StorageDevice> _openDevices = new();

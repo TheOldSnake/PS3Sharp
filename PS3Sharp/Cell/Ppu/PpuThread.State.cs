@@ -1,4 +1,4 @@
-using PS3Sharp.Common;
+using System.Runtime.CompilerServices;
 using System.Runtime.InteropServices;
 
 namespace PS3Sharp.Cell.Ppu
@@ -16,10 +16,28 @@ namespace PS3Sharp.Cell.Ppu
             internal ConditionRegister CR;        // Condition Register
             internal ulong Ctr;                   // Count Register
             internal XerRegister Xer;             // XER Register
-            internal InlineData.InlineArray32<PpuGpr> Gpr;
-            internal InlineData.InlineArray32<PpuFpr> Fpr;
-            internal InlineData.InlineArray32<PpuVr> Vrf;
+            internal PpuGprArray Gpr;
+            internal PpuFprArray Fpr;
+            internal PpuVrArray Vrf;
             internal void* Context;
+        }
+
+        [InlineArray(32)]
+        internal struct PpuGprArray
+        {
+            private PpuGpr _element;
+        }
+
+        [InlineArray(32)]
+        internal struct PpuFprArray
+        {
+            private PpuFpr _element;
+        }
+
+        [InlineArray(32)]
+        internal struct PpuVrArray
+        {
+            private PpuVr _element;
         }
     }
 }

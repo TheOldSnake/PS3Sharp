@@ -9,6 +9,7 @@ using PS3Sharp.OS.NId;
 using System.Runtime.CompilerServices;
 using System.Runtime.InteropServices;
 using System.Text;
+using static PS3Sharp.Cell.Ppu.PpuThread;
 using static PS3Sharp.Elf.PrxElfLoader;
 
 namespace PS3Sharp.Prx
@@ -19,8 +20,8 @@ namespace PS3Sharp.Prx
         internal readonly struct LibraryInfo : IPS3Struct
         {
             internal readonly BigEndian<ushort> Attributes;
-            internal readonly InlineData.InlineArray2<byte> VerInfo;
-            internal readonly InlineData.InlineArray28<byte> Name;
+            internal readonly InlineArray2<byte> VerInfo;
+            internal readonly Name Name;
             internal readonly BigEndian<uint> TOC;
 
             // Exports
@@ -30,6 +31,12 @@ namespace PS3Sharp.Prx
             // Imports
             internal readonly BigEndian<uint> ImportsStart;
             internal readonly BigEndian<uint> ImportsEnd;
+        }
+
+        [InlineArray(28)]
+        internal struct Name
+        {
+            private byte _element;
         }
 
         // Export or import module struct
@@ -45,7 +52,7 @@ namespace PS3Sharp.Prx
             internal readonly BigEndian<ushort> TLSVariablesCount;
             internal readonly byte HashInfo;
             internal readonly byte TLSHashInfo;
-            internal readonly InlineData.InlineArray2<byte> Unk1;
+            internal readonly InlineArray2<byte> Unk1;
 
             internal readonly BigEndian<uint> Name_Ptr;
             internal readonly BigEndian<uint> NIDs_Ptr;

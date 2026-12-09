@@ -2,9 +2,11 @@ using PS3Sharp.Cell;
 using PS3Sharp.Cell.Ppu;
 using PS3Sharp.Common;
 using PS3Sharp.GuestMemory;
+using System.Runtime.CompilerServices;
 using System.Runtime.InteropServices;
 using static PS3Sharp.Cell.Arguments;
 using static PS3Sharp.Cell.ErrorCode;
+using static PS3Sharp.Cell.Ppu.PpuThread;
 
 namespace PS3Sharp.OS.Modules
 {
@@ -16,7 +18,7 @@ namespace PS3Sharp.OS.Modules
             internal byte ResolutionId;
             internal byte Format;
             internal byte Aspect;
-            internal InlineData.InlineArray9<byte> Reserved;   // inline 9 bytes
+            internal InlineArray9<byte> Reserved;   // inline 9 bytes
             internal BigEndian<uint> Pitch;
         }
 
@@ -34,7 +36,7 @@ namespace PS3Sharp.OS.Modules
             internal byte ScanMode;
             internal byte Conversion;
             internal byte Aspect;
-            internal InlineData.InlineArray2<byte> Padding;
+            internal InlineArray2<byte> Padding;
             internal BigEndian<ushort> RefreshRates;
         }
 
@@ -43,7 +45,7 @@ namespace PS3Sharp.OS.Modules
         {
             internal byte State;
             internal byte ColorSpace;
-            internal InlineData.InlineArray6<byte> Padding;
+            internal InlineArray6<byte> Padding;
             internal CellVideoDisplayMode DisplayMode;
         }
 
@@ -69,7 +71,7 @@ namespace PS3Sharp.OS.Modules
             internal byte ScanMode;
             internal byte Conversion;
             internal byte Aspect;
-            internal InlineData.InlineArray2<byte> Reserved;
+            internal InlineArray2<byte> Reserved;
             internal BigEndian<ushort> RefreshRates;
         }
 
@@ -82,9 +84,15 @@ namespace PS3Sharp.OS.Modules
             internal byte NumberOfAvailableModes;
             internal byte State;
             internal byte RGBOutputRange;
-            internal InlineData.InlineArray5<byte> Reserved;
+            internal InlineArray5<byte> Reserved;
             internal CellVideoOutColorInfo ColorInfo;
-            internal InlineData.InlineArray32<CellVideoOutDisplayMode> AvailableModes;
+            internal DisplayModeArray AvailableModes;
+        }
+
+        [InlineArray(32)]
+        internal struct DisplayModeArray
+        {
+            private CellVideoOutDisplayMode _element;
         }
 
         internal enum VideoResolution

@@ -2,6 +2,7 @@ using PS3Sharp.Cell;
 using PS3Sharp.Cell.Ppu;
 using PS3Sharp.Common;
 using PS3Sharp.GuestMemory;
+using System.Runtime.CompilerServices;
 using System.Runtime.InteropServices;
 
 using static PS3Sharp.Cell.ErrorCode;
@@ -25,7 +26,7 @@ namespace PS3Sharp.OS.Lv2
         {
             internal BigEndian<uint> Protocol;
             internal BigEndian<uint> Recursive;
-            internal InlineData.InlineArray8<byte> Name;
+            internal InlineArray8<byte> Name;
         }
 
         internal const uint SysSyncRecursive = 0x10;

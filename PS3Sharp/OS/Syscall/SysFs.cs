@@ -7,6 +7,7 @@ using System.Runtime.CompilerServices;
 using System.Runtime.InteropServices;
 using static PS3Sharp.Cell.Arguments;
 using static PS3Sharp.Cell.ErrorCode;
+using static PS3Sharp.Cell.Ppu.PpuThread;
 using static PS3Sharp.FileSystem.FileSystemManager;
 
 namespace PS3Sharp.OS.Syscall
@@ -34,7 +35,13 @@ namespace PS3Sharp.OS.Syscall
         {
             internal byte Type;
             internal byte NameLength;
-            internal InlineData.InlineArray256<byte> Name;
+            internal Name Name;
+        }
+
+        [InlineArray(256)]
+        internal struct Name
+        {
+            private byte _element;
         }
 
         // Same as Linux (uses base 8)

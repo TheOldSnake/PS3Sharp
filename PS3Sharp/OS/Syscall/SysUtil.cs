@@ -3,6 +3,7 @@ using PS3Sharp.Cell.Ppu;
 using PS3Sharp.Cell.Ppu.Interpreter;
 using PS3Sharp.Common;
 using PS3Sharp.GuestMemory;
+using System.Runtime.CompilerServices;
 using System.Runtime.InteropServices;
 using System.Text;
 using static PS3Sharp.Cell.Arguments;
@@ -17,7 +18,7 @@ namespace PS3Sharp.OS.Syscall
         {
             internal byte State;
             internal byte Encoder;
-            internal InlineData.InlineArray6<byte> Reserved;
+            internal InlineArray6<byte> Reserved;
             internal BigEndian<uint> DownMixer;
             internal CellAudioOutSoundMode SoundMode;
         }

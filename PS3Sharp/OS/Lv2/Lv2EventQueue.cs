@@ -3,6 +3,7 @@ using PS3Sharp.Cell.Ppu;
 using PS3Sharp.Common;
 using PS3Sharp.GuestMemory;
 using System.Collections.Concurrent;
+using System.Runtime.CompilerServices;
 using System.Runtime.InteropServices;
 using static PS3Sharp.Cell.ErrorCode;
 using static PS3Sharp.OS.Lv2.Lv2EventPort;
@@ -16,7 +17,7 @@ namespace PS3Sharp.OS.Lv2
         {
             internal BigEndian<uint> Protocol;
             internal BigEndian<uint> Type;
-            internal InlineData.InlineArray8<byte> Name;
+            internal InlineArray8<byte> Name;
         }
 
         // Event Queue attributes

@@ -4,9 +4,11 @@ using PS3Sharp.Cell.Ppu;
 using PS3Sharp.Common;
 using PS3Sharp.GuestMemory;
 using System.Collections.Immutable;
+using System.Runtime.CompilerServices;
 using System.Runtime.InteropServices;
 using static PS3Sharp.Cell.Arguments;
 using static PS3Sharp.Cell.ErrorCode;
+using static PS3Sharp.Cell.Ppu.PpuThread;
 
 namespace PS3Sharp.OS.Modules
 {
@@ -19,17 +21,23 @@ namespace PS3Sharp.OS.Modules
             internal BigEndian<uint> NowConnect;
             internal BigEndian<uint> SystemInfo;
 
-            internal InlineData.InlineArray7<BigEndian<uint>> PortStatus;
-            internal InlineData.InlineArray7<BigEndian<uint>> PortSetting;
-            internal InlineData.InlineArray7<BigEndian<uint>> DeviceCapability;
-            internal InlineData.InlineArray7<BigEndian<uint>> DeviceType;
+            internal InlineArray7<BigEndian<uint>> PortStatus;
+            internal InlineArray7<BigEndian<uint>> PortSetting;
+            internal InlineArray7<BigEndian<uint>> DeviceCapability;
+            internal InlineArray7<BigEndian<uint>> DeviceType;
         }
 
         [StructLayout(LayoutKind.Sequential)]
         internal struct CellPadData : IPS3Struct
         {
             internal BigEndian<int> Len;
-            internal InlineData.InlineArray64<BigEndian<ushort>> Buttons; // This probably stores the button states for all connected controllers
+            internal ButtonsArray Buttons; // This probably stores the button states for all connected controllers
+        }
+
+        [InlineArray(64)]
+        internal struct ButtonsArray
+        {
+            private BigEndian<ushort> _element;
         }
 
         internal const uint CellPadErrorNoDevice = 0x80121107;
