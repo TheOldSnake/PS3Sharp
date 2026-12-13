@@ -925,7 +925,7 @@ namespace PS3Sharp.Cell.Ppu.Interpreter
                     break;
 
                 case G1f.Sync:
-                    /* Sync */
+                    Sync(instruction, ppu);
                     break;
 
                 case G1f.Lfdx:
@@ -993,7 +993,7 @@ namespace PS3Sharp.Cell.Ppu.Interpreter
                     break;
 
                 case G1f.Eieio:
-                    /* Eieio */
+                    Eieio(instruction, ppu);
                     break;
 
                 case G1f.Sthbrx:

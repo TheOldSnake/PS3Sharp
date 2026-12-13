@@ -17,9 +17,10 @@ namespace PS3Sharp.OS.Syscall
 
         internal ulong SysTimerUSleep(PpuThread ppu)
         {
-            ulong time_us = ppu.ReadArg<ulong>(Arg0);
-            // SleepMicroseconds((long)time_us);
+            // Sync point
+            Interlocked.MemoryBarrier();
 
+            ulong time_us = ppu.ReadArg<ulong>(Arg0);
             ulong start = Utility.ReadTime_Microseconds();
             ulong duration = time_us;
 
@@ -38,6 +39,9 @@ namespace PS3Sharp.OS.Syscall
 
         internal ulong SysTimerSleep(PpuThread ppu)
         {
+            // Sync point
+            Interlocked.MemoryBarrier();
+
             ulong time_s = ppu.ReadArg<ulong>(Arg0);
             //int time_ms = (int)time_s * 1000;
             //Thread.Sleep(time_ms);

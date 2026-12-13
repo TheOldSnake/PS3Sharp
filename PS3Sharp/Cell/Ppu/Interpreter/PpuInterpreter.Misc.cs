@@ -105,5 +105,21 @@ namespace PS3Sharp.Cell.Ppu.Interpreter
                     throw new Exception($"[PPU] MFTB instruction unknown spr = {spr:X}");
             }
         }
+
+        private static void Sync(PpuInstruction instruction, PpuThread ppu)
+        {
+            // Synchronize
+
+            // Sync point
+            Interlocked.MemoryBarrier();
+        }
+
+        private static void Eieio(PpuInstruction instruction, PpuThread ppu)
+        {
+            // Enforce In-order Execution of I/O
+
+            // Sync point
+            Interlocked.MemoryBarrier();
+        }
     }
 }
