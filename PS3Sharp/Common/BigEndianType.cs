@@ -20,7 +20,7 @@ namespace PS3Sharp.Common
         private T _raw;
 
         // Gets the raw Big Endian value
-        internal T RawBE => _raw;
+        internal readonly T RawBE => _raw;
 
         // Converts from BigEndian<T> to the native integer type T automatically
         // (e.g., allows: int x = bigEndianValue;)
@@ -84,20 +84,26 @@ namespace PS3Sharp.Common
             return result;
         }
 
+        // Returns a ref to the raw big-endian storage of a BigEndian<T> field.
+        internal static ref T GetBERef(ref BigEndian<T> value)
+        {
+            return ref value._raw;
+        }
+
         public override string ToString()
         {
             T native = Reverse(_raw);
             return native.ToString() ?? string.Empty;
         }
 
-        //All the supported types already implement IFormattable
+        // All the supported types already implement IFormattable
         public string ToString(string? format, IFormatProvider? formatProvider)
         {
             T native = Reverse(_raw);
             return ((IFormattable)(object)native).ToString(format, formatProvider);
         }
 
-        //All the supported types already implement ISpanFormattable
+        // All the supported types already implement ISpanFormattable
         public bool TryFormat(Span<char> destination, out int charsWritten, ReadOnlySpan<char> format, IFormatProvider? provider)
         {
             T native = Reverse(_raw);
