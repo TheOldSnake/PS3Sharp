@@ -1,14 +1,18 @@
 using System.Numerics;
+using static PS3Sharp.Cell.Rsx.RsxConstants;
 using static PS3Sharp.Renderers.IEmulatorRenderer;
 
 namespace PS3Sharp.Cell.Rsx
 {
     internal sealed partial class RealitySynthesizer
     {
+        private const bool LogShaders = false;
+        private const string LogShadersDirectory = @"shaders\";
+
         internal void BindSurfaceA()
         {
             // Bind Surface A
-            uint surface_a_address = OffsetToAddress(CurrentState.SurfaceAOffset, CurrentState.SurfaceALocation & 1);
+            uint surface_a_address = OffsetToAddress(CurrentState.SurfaceAOffset, (GcmLocation)(CurrentState.SurfaceALocation & 1));
             Renderer.SetDrawingSurface(surface_a_address);
         }
 
@@ -40,29 +44,11 @@ namespace PS3Sharp.Cell.Rsx
             SetTextures();
         }
 
-        // Temporary
-        private const bool LogShaders = false;
-        private const string LogShadersDirectory = @"shaders\";
-        private static int VertexShadersCount = 0;
-        private static int FragmentShadersCount = 0;
-
         internal void SetupShaders()
         {
-            ulong vertexChecksum = 0;
-            ulong fragmentChecksum = 0;
-
-            // Calculate checksums in parallel 
-            Parallel.For(0, 2, i =>
-            {
-                if (i == 0)
-                {
-                    vertexChecksum = _vertexShaderGenerator.CalculateChecksum();
-                }
-                else
-                {
-                    fragmentChecksum = _fragmentShaderGenerator.CalculateChecksum();
-                }
-            });
+            // Calculate checksums 
+            ulong vertexChecksum = _vertexShaderGenerator.CalculateChecksum();
+            ulong fragmentChecksum = _fragmentShaderGenerator.CalculateChecksum();
 
             // Try to switch to this program
             ResourceBindResult result = Renderer.TryUseProgram(vertexChecksum, fragmentChecksum);
@@ -143,16 +129,6 @@ namespace PS3Sharp.Cell.Rsx
 
         internal void SetVertexData(uint vertexCount, uint startOffset)
         {
-            // Fetch vertex buffers from memory in parallel
-            Parallel.For(0, CurrentState.VertexBuffers.Length, location =>
-            {
-                RsxVertexBuffer vertexBuffer = CurrentState.VertexBuffers[location];
-                if (vertexBuffer.IsEnabled && vertexBuffer.NumberOfElements > 0)
-                {
-                    vertexBuffer.FetchVertexData(vertexCount, startOffset);
-                }
-            });
-
             for (int location = 0; location < CurrentState.VertexBuffers.Length; location++)
             {
                 RsxVertexBuffer vertexBuffer = CurrentState.VertexBuffers[location];
@@ -160,6 +136,7 @@ namespace PS3Sharp.Cell.Rsx
                 // Check normal vertex binding 
                 if (vertexBuffer.IsEnabled && vertexBuffer.NumberOfElements > 0)
                 {
+                    vertexBuffer.FetchVertexData(vertexCount, startOffset);
                     Renderer.SetVertexBufferEnabled(location, true);
 
                     if (Renderer.TryBindVertexBuffer(location, vertexBuffer) == ResourceBindResult.NotFound)
@@ -187,20 +164,6 @@ namespace PS3Sharp.Cell.Rsx
 
         internal void SetTextures()
         {
-            // Fetch the data and compute hashes in parallel
-            Parallel.For(0, CurrentState.Textures.Length, location =>
-            {
-                RsxTexture texture = CurrentState.Textures[location];
-
-                // Ignore disabled textures as well as render surfaces
-                if (!texture.IsEnabled || texture.IsSurface)
-                {
-                    return;
-                }
-
-                texture.FetchTextureData(_memoryManager);
-            });
-
             for (int location = 0; location < CurrentState.Textures.Length; location++)
             {
                 RsxTexture texture = CurrentState.Textures[location];
@@ -208,6 +171,11 @@ namespace PS3Sharp.Cell.Rsx
                 if (!texture.IsEnabled)
                 {
                     continue;
+                }
+
+                if (!texture.IsSurface)
+                {
+                    texture.FetchTextureData(_memoryManager);
                 }
 
                 if (Renderer.TryBindTexture(location, texture) == ResourceBindResult.NotFound)
@@ -219,36 +187,7 @@ namespace PS3Sharp.Cell.Rsx
 
         internal void SetVertexDataImmediate(int location, RsxVertexBuffer vertexBuffer, uint vertexCount)
         {
-            // This is very slow and hacky
-
             throw new NotImplementedException("[RSX] TODO: VertexDataImmediate");
-
-            Span<float> immFinal;
-
-            int totalNeededFloats = (int)(vertexBuffer.NumberOfElements * vertexCount);
-            Span<float> imm = vertexBuffer.ImmediateDataSpan;
-
-            // We should check NV40TCL_DIVIDER_FREQUENCY_OP or the vertex attributes and handle this
-
-            if (totalNeededFloats > imm.Length)
-            {
-                immFinal = new float[vertexCount * vertexBuffer.NumberOfElements];
-
-                for (int i = 0; i < immFinal.Length; i++)
-                {
-                    immFinal[i] = imm[(int)(i % imm.Length)];
-                }
-
-            }
-            else
-            {
-                immFinal = imm;
-            }
-
-            //int handle = GLRenderer.CreateGLVertexBuffer();
-            //GLRenderer.BindBuffer(handle);
-            //GLRenderer.SetVertexAttrib(location, (int)vertexBuffer.NumberOfElements, vertexBuffer.AttribType, vertexBuffer.IsNormalized);
-            //GLRenderer.UploadBuffer<float>(immFinal);
         }
     }
 }

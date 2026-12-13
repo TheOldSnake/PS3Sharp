@@ -193,7 +193,7 @@ namespace PS3Sharp.OS
                 [NIdManager.GetNID("cellGcmBindZcull")] = CellGcmSysHandler.CellGcmBindZcull,
                 [NIdManager.GetNID("cellGcmSetDebugOutputLevel")] = CellGcmSysHandler.CellGcmSetDebugOutputLevel,
                 [NIdManager.GetNID("cellGcmMapMainMemory")] = CellGcmSysHandler.CellGcmMapMainMemory,
-                [NIdManager.GetNID("cellGcmMapEaIoAddress")] = CellGcmSysHandler.CellGcmMapEaIoAddress,
+                [NIdManager.GetNID("cellGcmMapEaIoAddress")] = CellGcmSysHandler.CellGcmMapEAIOAddress,
                 [NIdManager.GetNID("cellGcmMapEaIoAddressWithFlags")] = CellGcmSysHandler.CellGcmMapEaIoAddressWithFlags,
                 [NIdManager.GetNID("cellGcmGetOffsetTable")] = CellGcmSysHandler.CellGcmGetOffsetTable,
                 [NIdManager.GetNID("cellGcmSetVBlankFrequency")] = CellGcmSysHandler.CellGcmSetVBlankFrequency,

@@ -23,12 +23,13 @@ namespace PS3Sharp.Cell.Rsx
             internal readonly bool Jump => (Raw & RsxMethodFlagJump) != 0;
             internal readonly bool Call => (Raw & RsxMethodFlagCall) != 0;
             internal readonly bool Return => (Raw & RsxMethodFlagReturn) != 0;
+            internal readonly bool IsFlowControl => Jump || Call || Return;
 
             internal readonly int MethodCount => (Raw >> RsxMethodCountShift) & RsxMaxMethodCount;
             internal readonly NvCommand MethodRegister => (NvCommand)(Raw & 0xFFFF);
             internal readonly int MethodSubChannel => (Raw >> RsxSubchannelShift) & 0x7;
-            internal readonly int JumpOffset => Raw & 0x1FFFFFFF;               // >> (31 - 31)
-            internal readonly int CallOffset => (Raw >> 2) & 0x3FFFFFFF;        // >> (31 - 29)    
+            internal readonly uint JumpOffset => (uint)(Raw & 0x1FFFFFFC);
+            internal readonly uint CallOffset => (uint)(Raw & 0x1FFFFFFC);
         }
     }
 }

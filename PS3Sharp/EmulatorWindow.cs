@@ -5,6 +5,7 @@ using OpenTK.Windowing.Desktop;
 using OpenTK.Windowing.GraphicsLibraryFramework;
 using PS3Sharp.Cell.Ppu.Interpreter;
 using PS3Sharp.FileSystem;
+using PS3Sharp.Renderers;
 using PS3Sharp.Renderers.GLBackend;
 
 namespace PS3Sharp
@@ -17,7 +18,7 @@ namespace PS3Sharp
         private Vector2i _currentWindowSize;
 
         internal GameWindow? GameWindow { get; private set; }
-        internal GLRenderer? GLRenderer { get; private set; }
+        internal IEmulatorRenderer? Renderer { get; private set; }
         internal bool IsWindowCreated => GameWindow != null;
         internal Func<JoystickState?> JoystickReader => GetJoystickState;
 
@@ -44,7 +45,7 @@ namespace PS3Sharp
                 NativeWindowSettings nativeSettings = CreateNativeWindowSettings(title, titleID);
                 GameWindow = CreateGameWindow(VSyncMode.Off, 0, nativeSettings);
                 GameWindow.MakeCurrent();
-                GLRenderer = new(GameWindow);
+                Renderer = new GLRenderer(GameWindow);
             }
         }
 
@@ -144,7 +145,7 @@ namespace PS3Sharp
         public void Dispose()
         {
             // TODO
-            GLRenderer?.Dispose();
+            Renderer?.Dispose();
             GameWindow?.Dispose();
         }
     }

@@ -4,7 +4,7 @@ using static PS3Sharp.Cell.Rsx.RsxConstants;
 
 namespace PS3Sharp.Renderers
 {
-    internal interface IEmulatorRenderer
+    internal interface IEmulatorRenderer : IDisposable
     {
         // WIP: Abstract renderer API
         internal enum ResourceBindResult
@@ -54,11 +54,11 @@ namespace PS3Sharp.Renderers
 
         internal void SetBlending(bool enabled);
 
-        internal void SetBlendEquation(RsxBlendEquation rgb, RsxBlendEquation alpha);
+        internal void SetBlendEquation(GcmBlendEquation rgb, GcmBlendEquation alpha);
 
-        internal void SetBlendSrcFactors(RsxBlendFactor srcFactor, RsxBlendFactor srcAlphaFactor);
+        internal void SetBlendSrcFactors(GcmBlendFactor srcFactor, GcmBlendFactor srcAlphaFactor);
 
-        internal void SetBlendDestFactors(RsxBlendFactor destFactor, RsxBlendFactor destAlphaFactor);
+        internal void SetBlendDestFactors(GcmBlendFactor destFactor, GcmBlendFactor destAlphaFactor);
 
         internal void SetDepthFunction(uint function);
 
@@ -72,9 +72,9 @@ namespace PS3Sharp.Renderers
 
         internal void SetDrawingSurface(uint address);
 
-        internal void IndexBatchDraw(RsxPrimitive mode, int count, RsxIndexArrayType indexArrayType, ReadOnlySpan<byte> indices);
+        internal void IndexBatchDraw(GcmPrimitive mode, int count, GcmIndexArrayType indexArrayType, ReadOnlySpan<byte> indices);
 
-        internal void VertexBatchDraw(RsxPrimitive mode, int first, int count);
+        internal void VertexBatchDraw(GcmPrimitive mode, int first, int count);
 
         internal void DrawFrame(int width, int height);
     }

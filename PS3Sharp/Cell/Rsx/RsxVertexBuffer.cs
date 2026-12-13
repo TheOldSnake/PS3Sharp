@@ -10,7 +10,7 @@ namespace PS3Sharp.Cell.Rsx
     internal sealed class RsxVertexBuffer
     {
         // Dictionary key
-        internal readonly record struct VertexCacheKey(uint Address, RsxVertexFormat Type, uint NumberOfElements, uint Stride, ulong Hash);
+        internal readonly record struct VertexCacheKey(uint Address, GcmVertexFormat Type, uint NumberOfElements, uint Stride, ulong Hash);
 
         private readonly MemoryManager _memoryManager;
 
@@ -21,11 +21,11 @@ namespace PS3Sharp.Cell.Rsx
         // Attributes 
         internal bool IsEnabled { get; set; }
         internal uint BufferAddress { get; set; }
-        internal RsxVertexFormat AttribType { get; set; }
+        internal GcmVertexFormat AttribType { get; set; }
         internal uint NumberOfElements { get; set; }
         internal uint Stride { get; set; }
         internal bool IsNormalized { get; set; }
-        internal bool IsCompressed => AttribType == RsxVertexFormat.Compressed32;
+        internal bool IsCompressed => AttribType == GcmVertexFormat.Compressed32;
 
         // This will return the last vertex data if no fetch happened
         internal ReadOnlySpan<byte> Data => _data.AsSpan(0, _lastSize);                              
@@ -44,7 +44,7 @@ namespace PS3Sharp.Cell.Rsx
 
         internal void FetchVertexData(uint vertexCount, uint startOffset)
         {
-            if (AttribType == RsxVertexFormat.Compressed32)
+            if (AttribType == GcmVertexFormat.Compressed32)
             {
                 FetchCompressedVertexBufferData(vertexCount, startOffset);
             }
@@ -52,22 +52,22 @@ namespace PS3Sharp.Cell.Rsx
             {
                 switch (AttribType)
                 {
-                    case RsxVertexFormat.NormalizedSigned16:
-                    case RsxVertexFormat.Float16:
-                    case RsxVertexFormat.Signed16:
+                    case GcmVertexFormat.NormalizedSigned16:
+                    case GcmVertexFormat.Float16:
+                    case GcmVertexFormat.Signed16:
                         FetchVertexBufferData<ushort>(vertexCount, startOffset);
                         break;
 
-                    case RsxVertexFormat.Float32:
+                    case GcmVertexFormat.Float32:
                         FetchVertexBufferData<float>(vertexCount, startOffset);
                         break;
 
-                    case RsxVertexFormat.NormalizedUnsigned8:
-                    case RsxVertexFormat.Unsigned8:
+                    case GcmVertexFormat.NormalizedUnsigned8:
+                    case GcmVertexFormat.Unsigned8:
                         FetchVertexBufferData<byte>(vertexCount, startOffset);
                         break;
 
-                    case RsxVertexFormat.Undefined:
+                    case GcmVertexFormat.Undefined:
                         throw new InvalidOperationException($"[RSX] Undefined AttribType");
 
                     default:
@@ -82,15 +82,15 @@ namespace PS3Sharp.Cell.Rsx
         {
             return AttribType switch
             {
-                RsxVertexFormat.NormalizedSigned16 => 2,
-                RsxVertexFormat.Float32 => 4,
-                RsxVertexFormat.Float16 => 2,
-                RsxVertexFormat.NormalizedUnsigned8 => 1,
-                RsxVertexFormat.Signed16 => 2,
-                RsxVertexFormat.Compressed32 => 4,
-                RsxVertexFormat.Unsigned8 => 1,
+                GcmVertexFormat.NormalizedSigned16 => 2,
+                GcmVertexFormat.Float32 => 4,
+                GcmVertexFormat.Float16 => 2,
+                GcmVertexFormat.NormalizedUnsigned8 => 1,
+                GcmVertexFormat.Signed16 => 2,
+                GcmVertexFormat.Compressed32 => 4,
+                GcmVertexFormat.Unsigned8 => 1,
 
-                RsxVertexFormat.Undefined => throw new InvalidOperationException($"[RSX] Undefined AttribType"),
+                GcmVertexFormat.Undefined => throw new InvalidOperationException($"[RSX] Undefined AttribType"),
                 _=> throw new NotImplementedException($"[RSX] Unhandled AttribType: {AttribType}"),
             };
         }

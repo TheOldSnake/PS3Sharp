@@ -14,7 +14,7 @@ namespace PS3Sharp.Cell.Rsx
         private int _lastSize;
 
         internal uint BufferAddress { get; set; }                 // Index list address
-        internal RsxIndexArrayType Type { get; set; }                // Index list element type
+        internal GcmIndexArrayType Type { get; set; }                // Index list element type
         internal int ElementCount { get; private set; }           // Current element count
         internal uint MaxElement { get; private set; }            // Max element
 
@@ -72,8 +72,8 @@ namespace PS3Sharp.Cell.Rsx
         {
             return Type switch
             {
-                RsxIndexArrayType.IndexArrayI32 => 4,
-                RsxIndexArrayType.IndexArrayI16 => 2,
+                GcmIndexArrayType.IndexArrayI32 => 4,
+                GcmIndexArrayType.IndexArrayI16 => 2,
                 _ => throw new InvalidOperationException($"Invalid IndexArrayType: {Type}"),
             };
         }
@@ -82,8 +82,8 @@ namespace PS3Sharp.Cell.Rsx
         {
             return Type switch
             {
-                RsxIndexArrayType.IndexArrayI32 => _memoryManager.Read<BigEndian<uint>>(address),
-                RsxIndexArrayType.IndexArrayI16 => _memoryManager.Read<BigEndian<ushort>>(address),
+                GcmIndexArrayType.IndexArrayI32 => _memoryManager.Read<BigEndian<uint>>(address),
+                GcmIndexArrayType.IndexArrayI16 => _memoryManager.Read<BigEndian<ushort>>(address),
                 _ => throw new InvalidOperationException($"Invalid IndexArrayType: {Type}"),
             };
         }

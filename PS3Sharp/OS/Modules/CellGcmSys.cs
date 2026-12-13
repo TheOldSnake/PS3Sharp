@@ -3,6 +3,8 @@ using PS3Sharp.Cell.Ppu;
 using PS3Sharp.Cell.Rsx;
 using PS3Sharp.Common;
 using PS3Sharp.GuestMemory;
+using System.Runtime.CompilerServices;
+using System.Runtime.InteropServices;
 using static PS3Sharp.Cell.Arguments;
 using static PS3Sharp.Cell.ErrorCode;
 using static PS3Sharp.Cell.Rsx.RealitySynthesizer;
@@ -10,15 +12,52 @@ using static PS3Sharp.Cell.Rsx.RsxConstants;
 
 namespace PS3Sharp.OS.Modules
 {
-    internal sealed class CellGcmSys
+    internal sealed partial class CellGcmSys
     {
-        internal struct CellGcmOffsetTable : IPS3Struct
+        // Config
+        [StructLayout(LayoutKind.Sequential)]
+        internal struct CellGcmConfig : IPS3Struct
         {
-            internal BigEndianGuestPtr<BigEndian<ushort>> ioTableAddress;
-            internal BigEndianGuestPtr<BigEndian<ushort>> eaTableAddress;
+            internal BigEndian<uint> LocalAddress;       // Pointer to RSX local memory
+            internal BigEndian<uint> IOAddress;          // Pointer to IO memory
+            internal BigEndian<uint> LocalMemorySize;
+            internal BigEndian<uint> IOMemorySize;
+            internal BigEndian<uint> MemoryFrequency;
+            internal BigEndian<uint> CoreFrequency;
         }
 
-        private static ReadOnlySpan<uint> TILED_PITCHES => [
+        // Ctx
+        [StructLayout(LayoutKind.Sequential)]
+        internal struct CellGcmCtxData : IPS3Struct
+        {
+            internal BigEndian<uint> Begin;       // Start address of the command buffer
+            internal BigEndian<uint> End;         // End address of the command buffer
+            internal BigEndian<uint> Current;     // Current address within the command buffer
+            internal BigEndian<uint> Callback;    // Callback function that is called when "Current" reaches "End"
+
+            internal readonly uint GetCtxCommandBufferIndex(in CellGcmConfig config) => (Begin - (config.IOAddress + 4096)) / CommandBufferSize;
+            internal void SetCtxCommandBufferIndex(in CellGcmConfig config, uint index)
+            {
+                uint start = config.IOAddress + 4096 + (index * CommandBufferSize);
+                uint end = start + CommandBufferSize - 4;
+
+                Begin = start;
+                End = end;
+                Current = Begin;
+            }
+        }
+
+        // Ctrl
+        [StructLayout(LayoutKind.Sequential)]
+        internal struct CellGcmCtrl : IPS3Struct
+        {
+            internal BigEndian<uint> Put;        // Put register -- Start offset in command buffer
+            internal BigEndian<uint> Get;        // Get register -- Current offset in command buffer
+            internal BigEndian<uint> Ref;		 // Ref register. Initial value is 0xFFFFFFFF
+        }
+
+        private static ReadOnlySpan<uint> TiledPitchesTable => 
+        [
             0x00000000, 0x00000200, 0x00000300, 0x00000400,
             0x00000500, 0x00000600, 0x00000700, 0x00000800,
             0x00000A00, 0x00000C00, 0x00000D00, 0x00000E00,
@@ -30,258 +69,170 @@ namespace PS3Sharp.OS.Modules
             0x00010000
         ];
 
-        internal const uint RSXCallbackSysId = 0x4C4C;
-        internal const uint DefaultSegmentWordSize = 0x2000;
-        internal const uint CommandBufferSize = 32 * 1024;
-        internal const uint DefaultCommandWordSize = 0x20000;
+        private static ReadOnlySpan<uint> CallbackCode =>
+        [
+            0x39600000 | RsxCallbackSysId,       // li r11, RSXCallbackSysID
+            0x44000002,                          // syscall
+            0x4e800020,                          // return
+        ];
+
+        // Constants
+        internal const uint RsxCallbackSysId = 0x4444;
+        private const uint LabelsSize = 0x10 * 256;
+        private const uint DefaultSegmentWordSize = 0x2000;
+        private const uint CommandBufferSize = 32 * 1024;
+        private const uint DefaultCommandWordSize = 0x20000;
+
+        private static uint _configSize = (uint)Unsafe.SizeOf<CellGcmConfig>();
+        private static uint _ctrlSize = (uint)Unsafe.SizeOf<CellGcmCtrl>();
+        private static uint _ctxSize = (uint)Unsafe.SizeOf<CellGcmCtxData>();
 
         private readonly MemoryManager _memoryManager;
         private RealitySynthesizer _rsx;
 
-        internal CellGcmOffsetTable OffsetTable { get; set; }
-        internal GuestPtr<CellGcmCtxData> DefaultCtxPtr { get; set; }
+        // Pointers
+        private GuestPtr<CellGcmConfig> _gcmConfigPtr;
+        private GuestPtr<CellGcmCtxData> _gcmCtxPtr;
+        private GuestPtr<CellGcmCtrl> _gcmCtrlPtr;
+        private GuestPtr<BigEndian<ulong>> _labelsPtr;
+        private GuestPtr<CellGcmCtxData> _defaultCtxPtr;
 
-        internal ulong FlipStatus;
-        internal uint TotalCommandBuffers { get; private set; }
-        internal GuestVoidPtr VblankHandler { get; private set; }
-        internal GuestVoidPtr FlipHandler { get; private set; }
+        // Offset table
+        private CellGcmOffsetTable _offsetTable;
 
-        internal CellGcmSys(MemoryManager memoryManager)
+        // Total number of command buffers
+        private uint _commandBuffersCount;
+
+        internal CellGcmSys(MemoryManager memoryManager, RealitySynthesizer rsx)
         {
             _memoryManager = memoryManager;
-        }
-
-        internal void SetRSX(RealitySynthesizer rsx)
-        {
             _rsx = rsx;
         }
 
         internal ulong CellGcmInitBody(PpuThread ppu)
         {
-            //TODO
-            uint ctx_ptr = ppu.ReadArg<uint>(Arg0);
-            uint cmd_size = ppu.ReadArg<uint>(Arg1);
-            uint io_size = ppu.ReadArg<uint>(Arg2);
-            uint io_addr = ppu.ReadArg<uint>(Arg3);
+            uint ctxPtr = ppu.ReadArg<uint>(Arg0);
+            uint CmdSize = ppu.ReadArg<uint>(Arg1);
+            uint ioSize = ppu.ReadArg<uint>(Arg2);
+            uint ioAddr = ppu.ReadArg<uint>(Arg3);
 
-            // Can _CellGcmInitBody get called more than once?
-            if (_rsx.MemoryAllocated)
-            { 
-                throw new Exception($"RSX memory already allocated"); //or we can initialize without allocating?
-            }
+            AllocateGcmMemory(ppu);
+            _defaultCtxPtr = ctxPtr;
 
-            // Allocate RSX memory and registers
-            _rsx.AllocateRSXMemory();
-            DefaultCtxPtr = ctx_ptr;
+            // Initialize Rsx
+            GuestVoidPtr vram = _rsx.InitializeRsx(ppu, _gcmConfigPtr, _gcmCtrlPtr, _gcmCtxPtr, _labelsPtr);
 
-            // Create a PPU thread for RSX callbacks
-            ulong r2 = ppu.ReadArg<ulong>(2); //Register 2, not ARG2
-            _rsx.CreateRSXPPUThread(r2, ppu.SyscallDispatcher);
+            // Create callback code
+            GuestVoidPtr callback = CreateGcmCallback();
 
-            // Prepare callback
-            MemoryManager.MemoryBlock callback = CreateRSXCallback();
-
-            // Intialize CellGcmConfig
-            CellGcmConfig initialConfig = new()
+            // Initialize CellGcmConfig
+            CellGcmConfig config = new()
             {
-                Local_Size = VramSize,
-                Local_Addr = _rsx.VRAMPtr.Address,
-                IO_Addr = io_addr,
-                IO_Size = io_size,
-                MemFreq = 650000000,
-                CoreFreq = 500000000
-            };
-           
-            _memoryManager.Write(_rsx.ConfigPtr, initialConfig);
-
-            // Intialize CellGcmCtxData
-            CellGcmCtxData initialCtx = new()
-            {
-                Begin = io_addr + 4096,
-                End = io_addr + CommandBufferSize - 4,
-                Current = io_addr + 4096,
-                Callback = callback.VirtualAddress
+                LocalMemorySize = VramSize,
+                LocalAddress = vram.Address,
+                IOAddress = ioAddr,
+                IOMemorySize = ioSize,
+                MemoryFrequency = 650000000,
+                CoreFrequency = 500000000
             };
 
-            _memoryManager.Write(_rsx.CtxPtr, initialCtx);
+            // Initialize CellGcmCtxData
+            CellGcmCtxData ctx = new()
+            {
+                Begin = ioAddr + 4096,
+                End = ioAddr + CommandBufferSize - 4,
+                Current = ioAddr + 4096,
+                Callback = callback.Address
+            };
 
-            //Initialize offset table
-            InitOffsetTable(ref initialConfig);
+            // Initialize offset table
+            InitOffsetTable(in config);
 
-            //Write the CellGcmCtxData memory address to ctx_ptr
-            _memoryManager.Write<BigEndian<uint>>(ctx_ptr, _rsx.CtxPtr.Address);
+            // Write to memory
+            _memoryManager.Write(_gcmConfigPtr, config);
+            _memoryManager.Write(_gcmCtxPtr, ctx);
+            _memoryManager.Write<BigEndian<uint>>(ctxPtr, _gcmCtxPtr.Address);
 
-            //Start RSX thread
+            // Start RSX thread
             _rsx.StartThread();
-            TotalCommandBuffers = cmd_size / CommandBufferSize;
+            _commandBuffersCount = CmdSize / CommandBufferSize;
 
-            Console.WriteLine($"[CellGcmSys] _cellGcmInitBody ctx = {ctx_ptr:X8} cmd_size = {cmd_size:X} io_size = {io_size:X} io_addr = {io_addr:X8} numberOfCommandBuffers = {TotalCommandBuffers}");
+            Console.WriteLine($"[CellGcmSys] _cellGcmInitBody ctx = {ctxPtr:X8} cmd_size = {CmdSize:X} io_size = {ioSize:X} io_addr = {ioAddr:X8} numberOfCommandBuffers = {_commandBuffersCount}");
             return CellOk;
-        }
-
-        internal void InitOffsetTable(ref CellGcmConfig config)
-        {
-            const uint size = (3072 + 512) * sizeof(ushort);
-            MemoryManager.MemoryBlock block = _memoryManager.Allocator.AllocateVirtualMemory(size);
-            _memoryManager.ClearVirtualMemory(block.VirtualAddress, (int)block.Size, 0xFF); // The table is initialized to all FFs
-
-            OffsetTable = new()
-            {
-                ioTableAddress = block.VirtualAddress,
-                eaTableAddress = block.VirtualAddress + (3072 * sizeof(ushort))
-            };
-
-            for (uint i = 0; i < (config.IO_Size >> 20); i++)
-            {
-                MapEaIo(config.IO_Addr + (i << 20), i << 20);
-            }
-        }
-
-        internal void MapEaIo(uint ea, uint io)
-        {
-            uint ioPage = io >> 20;
-            uint eaPage = ea >> 20;
-
-            _memoryManager.Write<BigEndian<ushort>>(OffsetTable.eaTableAddress + (ioPage * sizeof(ushort)), (ushort)eaPage);
-            _memoryManager.Write<BigEndian<ushort>>(OffsetTable.ioTableAddress + (eaPage * sizeof(ushort)), (ushort)ioPage);
-        }
-
-        internal bool IsIoOffsMapped(uint io)
-        {
-            uint ioPage = io >> 20;
-            uint eaPage = _memoryManager.Read<BigEndian<ushort>>(OffsetTable.eaTableAddress + (ioPage * sizeof(ushort)));
-            return eaPage != 0xFFFF;
-        }
-
-        internal bool IsEaOffsMapped(uint ea)
-        {
-            uint eaPage = ea >> 20;
-            uint ioPage = _memoryManager.Read<BigEndian<ushort>>(OffsetTable.ioTableAddress + (eaPage * sizeof(ushort)));
-            return ioPage != 0xFFFF;
-        }
-
-        internal uint IoToEa(uint io)
-        {
-            uint ea_page_table = OffsetTable.eaTableAddress;
-            uint io_page = io >> 20;
-            uint ea_page = _memoryManager.Read<BigEndian<ushort>>(ea_page_table + (io_page * sizeof(ushort)));
-            return (ea_page << 20) | (io & 0xFFFFF);
-        }
-
-        internal uint EaToIo(uint ea)
-        {
-            uint io_page_table = OffsetTable.ioTableAddress;
-            uint ea_page = ea >> 20;
-            uint io_page = _memoryManager.Read<BigEndian<ushort>>(io_page_table + (ea_page * sizeof(ushort)));
-            return (io_page << 20) | (ea & 0xFFFFF);
         }
 
         internal ulong CellGcmSetDefaultCommandBuffer(PpuThread ppu)
         {
-            uint ptr = _rsx.CtxPtr;
-            _memoryManager.Write<BigEndian<uint>>(DefaultCtxPtr, ptr);
+            uint ptr = _gcmCtxPtr;
+            _memoryManager.Write<BigEndian<uint>>(_defaultCtxPtr, ptr);
             Console.WriteLine($"[CellGcmSys] cellGcmSetDefaultCommandBuffer");
             return CellOk;
         }
 
-        internal MemoryManager.MemoryBlock CreateRSXCallback()
+        internal GuestVoidPtr CreateGcmCallback()
         {
-            const uint li = 0x39600000 | RSXCallbackSysId;       //li r11, RSXCallbackSysID
-            const uint sc = 0x44000002;                          //syscall
-            const uint blr = 0x4e800020;                         //return
-            const uint totalInstructions = 4;
+            uint size = (uint)(CallbackCode.Length * sizeof(uint));
+            MemoryManager.MemoryBlock callback = _memoryManager.Allocator.AllocateVirtualMemory(size);
+            uint codeAddress = callback.VirtualAddress;
 
-            MemoryManager.MemoryBlock callback = _memoryManager.Allocator.AllocateVirtualMemory(totalInstructions * sizeof(uint));
-            uint address = (uint)callback.VirtualAddress;
+            // Write the code address in the first word, the ppu code loads this word and jumps to its value
+            _memoryManager.Write<BigEndian<uint>>(codeAddress + 0, codeAddress + 4);
+            codeAddress += 4;
 
-            _memoryManager.Write<BigEndian<uint>>(address + 0, address + 4); //Write the address in the first word, the ppu code loads this word and jumps to its value
-            _memoryManager.Write<BigEndian<uint>>(address + 4, li);
-            _memoryManager.Write<BigEndian<uint>>(address + 8, sc);
-            _memoryManager.Write<BigEndian<uint>>(address + 12, blr);
-            return callback;
+            // Copy code to memory
+            for (int i = 0; i < CallbackCode.Length; i++)
+            {
+                _memoryManager.Write<BigEndian<uint>>(codeAddress, CallbackCode[i]);
+                codeAddress += 4;
+            }
+
+            return callback.VirtualAddress;
         }
 
         internal ulong CellGcmCallback(PpuThread ppu)
         {
-            //CellGcmCallback syscall 
+            // CellGcmCallback syscall 
+            GuestPtr<CellGcmCtxData> ctxPtr = ppu.ReadArg<GuestPtr<CellGcmCtxData>>(Arg0);
+            CellGcmCtxData ctx = _memoryManager.Read<CellGcmCtxData>(ctxPtr);
+            CellGcmConfig config = _memoryManager.Read<CellGcmConfig>(_gcmConfigPtr);
 
-            GuestPtr<CellGcmCtxData> ctx_ptr = ppu.ReadArg<GuestPtr<CellGcmCtxData>>(Arg0);
-            //Console.WriteLine($"CellGcmCallback");
+            // Flush Rsx remaining commands
+            uint currentCtx = ctx.Current;               // Save the address of the last command
 
-            // Flush RSX remaining commands (if any)
-
-            uint ctx_current = _memoryManager.Read<CellGcmCtxData>(ctx_ptr).Current;
-
-            // Console.WriteLine($"Flushing RSX!");
-
-            WorkItem rsxFlush = new(() =>
+            if (_rsx.RsxTryFlush(currentCtx))
             {
-                _rsx.SetPut(_rsx.AddressToOffset(ctx_current));
-                _rsx.RunCommandBuffer();
-            });
+                _rsx.CommandBufferCompletedEvent.Wait(); // Wait for Rsx
+            }
 
-            _rsx.EnqueueCommand(rsxFlush);
-
-            // Wait
-            rsxFlush.Done.Wait();
-
-            // Console.WriteLine($"Flushing RSX Done!");
-
-            // RSX should be waiting for PUT now, but We might need the RSX to do this too, similar to above
-            uint newBegin;
-            uint newEnd;
-
-            CellGcmCtxData ctx = _memoryManager.Read<CellGcmCtxData>(ctx_ptr); // Ctx argument
-            CellGcmConfig config = _memoryManager.Read<CellGcmConfig>(_rsx.ConfigPtr);
-            CellGcmCtrlRegister ctrl = _memoryManager.Read<CellGcmCtrlRegister>(_rsx.CtrlPtr);
-
-            // Go to next command buffer if we did not reach the last one, otherwise reset to the beginning
-            uint currentCommandBuffer = (ctx.Begin - (config.IO_Addr + 4096)) / CommandBufferSize;
+            // Go to next command buffer if we did not reach the last one
+            // otherwise reset to the first command buffer
+            uint currentCommandBuffer = ctx.GetCtxCommandBufferIndex(in config);
             uint nextCommandBuffer = currentCommandBuffer + 1;
 
-            // Console.WriteLine($"CURRENT COMMAND BUFFER: {currentCommandBuffer}");
-
-            if (nextCommandBuffer < TotalCommandBuffers)
+            if (nextCommandBuffer >= _commandBuffersCount)
             {
-                // Advance by one command buffer
-                newBegin = (nextCommandBuffer * CommandBufferSize) + config.IO_Addr + 4096;
-                newEnd = ctx.Begin + CommandBufferSize - 4;
-            }
-            else
-            {
-                // Reset
-                newBegin = config.IO_Addr + 4096;
-                newEnd = config.IO_Addr + CommandBufferSize - 4;
+                nextCommandBuffer = 0;
             }
 
-            // Inject a Jump command to the new location in the current stream
-            uint jump = 0x20000000 | _rsx.AddressToOffset(newBegin);
-            _memoryManager.Write<BigEndian<uint>>(ctx_current, jump);
+            ctx.SetCtxCommandBufferIndex(in config, nextCommandBuffer);
 
-            // Update context struct
-            ctx.Begin = newBegin;
-            ctx.End = newEnd;
-            ctx.Current = ctx.Begin;
-            _memoryManager.Write(ctx_ptr, ctx);
+            // Inject a Jump command to the new location as the last command of the current stream
+            uint jump = 0x20000000 | _rsx.AddressToOffset(ctx.Begin);
+            _memoryManager.Write<BigEndian<uint>>(currentCtx, jump);
 
+            // Writeback context
+            _memoryManager.Write(ctxPtr, ctx);
+
+            //Console.WriteLine($"CellGcmCallback");
             return CellOk;
         }
 
         internal ulong CellGcmGetConfiguration(PpuThread ppu)
         {
-            // Console.WriteLine($"[CellGcmSys] cellGcmGetConfiguration");
-
             GuestPtr<CellGcmConfig> gcmConfigPtr = ppu.ReadArg<GuestPtr<CellGcmConfig>>(Arg0);
 
-            //Ensure it was allocated
-            if (_rsx.ConfigPtr.IsNullPtr)
-            {
-                throw new Exception($"[CellGcmSys] cellGcmGetConfiguration: config block was not allocated!");
-            }
-
-
             // Copy the struct
-            CellGcmConfig rsxConfig = _memoryManager.Read<CellGcmConfig>(_rsx.ConfigPtr);
+            CellGcmConfig rsxConfig = _memoryManager.Read<CellGcmConfig>(_gcmConfigPtr);
             _memoryManager.Write(gcmConfigPtr, rsxConfig);
 
             return CellOk;
@@ -289,60 +240,43 @@ namespace PS3Sharp.OS.Modules
 
         internal ulong CellGcmGetControlRegister(PpuThread ppu)
         {
-            uint ctr_ptr = ppu.ReadArg<uint>(Arg0);
-            uint ret = _rsx.CtrlPtr.Address;
-            //  Console.WriteLine($"[CellGcmSys] cellGcmGetControlRegister ret = {ret:X8}");
-            return ret; //Address goes to R3
+            // Address goes to R3
+            return _gcmCtrlPtr.Address;
         }
 
         internal ulong CellGcmAddressToOffset(PpuThread ppu)
         {
             uint address = ppu.ReadArg<uint>(Arg0);
-            uint offset_ptr = ppu.ReadArg<uint>(Arg1);
+            uint offsetPtr = ppu.ReadArg<uint>(Arg1);
             uint offset = _rsx.AddressToOffset(address);
-            _memoryManager.Write<BigEndian<uint>>(offset_ptr, offset);
+            _memoryManager.Write<BigEndian<uint>>(offsetPtr, offset);
 
-            //  Console.WriteLine($"[CellGcmSys] cellGcmAddressToOffset address = {address:X8} offset_ptr = {offset_ptr:X8} ret = {offset:X8}");
             return CellOk;
         }
 
         internal ulong CellGcmGetLabelAddress(PpuThread ppu)
         {
             uint index = ppu.ReadArg<uint>(Arg0);
-            uint ret = _rsx.LabelsPtr + (index * 0x10);
-            //Console.WriteLine($"[CellGcmSys] cellGcmGetLabelAddress index = {index:X8} ret = {ret:X8}");
+            uint ret = _labelsPtr + (index * 0x10);
+
             return ret;
         }
 
         internal ulong CellGcmSetFlipMode(PpuThread ppu)
         {
-            //Console.WriteLine($"[CellGcmSys] cellGcmSetFlipMode");
             uint ret = ppu.ReadArg<uint>(Arg0);
-            return ret; //No return ?
+            return ret; // No return ?
         }
 
         internal ulong CellGcmSetDisplayBuffer(PpuThread ppu)
         {
-            //const u8 bufferId,const u32 offset,const u32 pitch,const u32 width,const u32 height
             byte bufferId = ppu.ReadArg<byte>(Arg0);
             uint offset = ppu.ReadArg<uint>(Arg1);
             uint pitch = ppu.ReadArg<uint>(Arg2);
             uint width = ppu.ReadArg<uint>(Arg3);
             uint height = ppu.ReadArg<uint>(Arg4);
 
-            _rsx.EnqueueCommand(new WorkItem(() =>
-            {
-                _rsx.FrameBuffers[bufferId].Address = _rsx.VRAMPtr.Address + offset;
-                _rsx.FrameBuffers[bufferId].Pitch = pitch;
-                _rsx.FrameBuffers[bufferId].Width = width;
-                _rsx.FrameBuffers[bufferId].Height = height;
-
-                if (bufferId > 1)
-                {
-                    //Need to handle more than 2 framebuffers ...
-                    throw new Exception($"[CellGcmSys] Set Display Buffer: {bufferId}");
-                }
-            }));
+            _rsx.SetFrameBuffer(bufferId, offset, pitch, width, height);
 
             Console.WriteLine($"[CellGcmSys] cellGcmSetDisplayBuffer bufferId = {bufferId} offset = 0x{offset:X} pitch = 0x{pitch:X} width = {width} height = {height}");
             return CellOk;
@@ -350,26 +284,21 @@ namespace PS3Sharp.OS.Modules
 
         internal ulong CellGcmResetFlipStatus(PpuThread ppu)
         {
-            //Console.WriteLine($"[CellGcmSys] CellGcmResetFlipStatus");
-            //Interlocked.Exchange<uint>(ref FlipStatus, 1);
-            Interlocked.Exchange<ulong>(ref FlipStatus, 1);
-
+            _rsx.SetFlipStatus(GcmFlipStatus.Waiting);
             return CellOk;
         }
 
         internal ulong CellGcmGetFlipStatus(PpuThread ppu)
         {
-            //Console.WriteLine($"[CellGcmSys] CellGcmGetFlipStatus: {FlipStatus}");
-            return Interlocked.Read(ref FlipStatus);
+            return _rsx.GetFlipStatus();
         }
 
         internal ulong CellGcmSetFlip(PpuThread ppu)
         {
-            //TODO
-            GuestPtr<CellGcmCtxData> ctx_ptr = ppu.ReadArg<GuestPtr<CellGcmCtxData>>(Arg0); // Ctx argument
+            GuestPtr<CellGcmCtxData> ctxPtr = ppu.ReadArg<GuestPtr<CellGcmCtxData>>(Arg0); // Ctx argument
             byte bufferId = ppu.ReadArg<byte>(Arg1);
 
-            CellGcmCtxData ctx = _memoryManager.Read<CellGcmCtxData>(ctx_ptr);
+            CellGcmCtxData ctx = _memoryManager.Read<CellGcmCtxData>(ctxPtr);
 
             // Ensure enough space in the current command buffer
             if (ctx.Current + 8 >= ctx.End)
@@ -383,56 +312,31 @@ namespace PS3Sharp.OS.Modules
             _memoryManager.Write<BigEndian<uint>>(ctx.Current + 4, bufferId);
             ctx.Current += 8;
 
-            _memoryManager.Write<CellGcmCtxData>(ctx_ptr, ctx);
+            _memoryManager.Write(ctxPtr, ctx);
 
-            //Console.WriteLine($"[CellGcmSys] CellGcmSetFlip bufferId = {bufferId}");
+            // Console.WriteLine($"[CellGcmSys] CellGcmSetFlip bufferId = {bufferId}");
             return CellOk;
         }
 
         internal ulong CellGcmSetWaitFlip(PpuThread ppu)
         {
-            //Console.WriteLine($"[CellGcmSys] CellGcmSetWaitFlip: {ppu.PC:X8}");
-
-            /* GuestPtr<CellGcmCtxData> ctx_ptr = ppu.ReadArg<GuestPtr<CellGcmCtxData>>(ARG0);
-             ref CellGcmCtxData ctx = ref ctx_ptr.AsRef(); // Ctx argument
-
-             // Ensure enough space in the current command buffer
-             if (ctx.Current + 16 >= ctx.End) {
-                 CellGcmCallback(ppu);
-             }
-
-             using (MemoryManager.AcquireTemporaryLock()) {
-                 // Inject a command to write 0 
-                 uint offsetCommand = RSXCommand.NV406ETCL_SEMAPHORE_OFFSET | (1 << RSXCommand.RSX_METHOD_COUNT_SHIFT); // 1 Argument
-                 uint writeCommand = RSXCommand.NV406ETCL_SEMAPHORE_ACQUIRE | (1 << RSXCommand.RSX_METHOD_COUNT_SHIFT); // 1 Argument
-
-                 MemoryManager.Write<uint>(ctx.Current, offsetCommand);
-                 MemoryManager.Write<uint>(ctx.Current + 4, 0x10);
-
-                 MemoryManager.Write<uint>(ctx.Current + 8, writeCommand);
-                 MemoryManager.Write<uint>(ctx.Current + 12, 0);
-                 ctx.Current += 16;
-             }*/
-
-            //Console.WriteLine($"[CellGcmSys] CellGcmSetWaitFlip ok");
+            // TODO - how does it work?
             return CellOk;
         }
 
         internal ulong CellGcmGetTiledPitchSize(PpuThread ppu)
         {
-            Console.WriteLine($"[CellGcmSys] CellGcmGetTiledPitchSize");
-
             uint size = ppu.ReadArg<uint>(Arg0);
-            int length = TILED_PITCHES.Length - 1;
+            int length = TiledPitchesTable.Length - 1;
 
             for (int i = 0; i < length; i++)
             {
-                uint tile_pitch = TILED_PITCHES[i];
-                uint next_tile_pitch = TILED_PITCHES[i + 1];
+                uint currentTilePitch = TiledPitchesTable[i];
+                uint nextTilePitch = TiledPitchesTable[i + 1];
 
-                if (size > tile_pitch && size <= next_tile_pitch)
+                if (size > currentTilePitch && size <= nextTilePitch)
                 {
-                    return next_tile_pitch;
+                    return nextTilePitch;
                 }
             }
 
@@ -441,97 +345,78 @@ namespace PS3Sharp.OS.Modules
 
         internal ulong CellGcmSetTileInfo(PpuThread ppu)
         {
-            //TODO
+            // TODO
             Console.WriteLine($"[CellGcmSys] cellGcmSetTileInfo");
             return CellOk;
         }
 
         internal ulong CellGcmBindTile(PpuThread ppu)
         {
-            //TODO
+            // TODO
             Console.WriteLine($"[CellGcmSys] cellGcmBindTile");
             return CellOk;
         }
 
         internal ulong CellGcmSetTile(PpuThread ppu)
         {
-            //TODO
+            // TODO
             Console.WriteLine($"[CellGcmSys] cellGcmSetTile");
             return CellOk;
         }
 
         internal ulong CellGcmBindZcull(PpuThread ppu)
         {
-            //TODO
+            // TODO
             Console.WriteLine($"[CellGcmSys] cellGcmBindZcull");
             return CellOk;
         }
 
         internal ulong CellGcmSetDebugOutputLevel(PpuThread ppu)
         {
-            //TODO
+            // TODO
             Console.WriteLine($"[CellGcmSys] CellGcmSetDebugOutputLevel");
             return CellOk;
         }
 
         internal ulong CellGcmMapMainMemory(PpuThread ppu)
         {
-            //TODO
-
             GuestVoidPtr address = ppu.ReadArg<GuestVoidPtr>(Arg0);
             uint size = ppu.ReadArg<uint>(Arg1);
-            GuestPtr<BigEndian<uint>> offset_ptr = ppu.ReadArg<GuestPtr<BigEndian<uint>>>(Arg2);
+            GuestPtr<BigEndian<uint>> offsetPtr = ppu.ReadArg<GuestPtr<BigEndian<uint>>>(Arg2);
 
-            Console.WriteLine($"[CellGcmSys] cellGcmMapMainMemory -- !!");
+            Console.WriteLine($"[CellGcmSys] cellGcmMapMainMemory");
 
-            uint pageCount = size >> 20;
-
-            uint freePages = 0;
-            uint offs;
-
-            for (offs = 0; offs < (MemoryConstants.RamSize >> 20); offs++)
-            {
-                if (!IsIoOffsMapped(offs << 20))
-                {
-                    freePages++;
-                }
-                else
-                {
-                    freePages = 0;
-                }
-
-
-                if (freePages == pageCount)
-                {
-                    offs -= freePages - 1;
-
-                    for (uint i = 0; i < pageCount; i++)
-                    {
-                        MapEaIo(address + (i << 20), (offs + i) << 20);
-                    }
-
-                    break;
-                }
-            }
-
-            _memoryManager.Write<BigEndian<uint>>(offset_ptr, offs << 20);
-            return CellOk;
-        }
-
-        internal ulong CellGcmMapEaIoAddress(PpuThread ppu)
-        {
-            Console.WriteLine($"[{ppu.ThreadName}] [CellGcmSys] cellGcmMapEaIoAddress");
-
-            uint ea = ppu.ReadArg<uint>(Arg0);
-            uint io = ppu.ReadArg<uint>(Arg1);
-            uint size = ppu.ReadArg<uint>(Arg2);
-
-            uint pageCount = size >> 20;
+            // Find enough space of unmapped io and map ea to it
+            uint pageCount = size >> CellGcmOffsetTable.PageShift;
+            uint indexOffset = _offsetTable.FindUnmappedIOPages(_memoryManager, pageCount);
 
             for (uint i = 0; i < pageCount; i++)
             {
-                uint pageOffset = i << 20;
-                MapEaIo(ea + pageOffset, io + pageOffset);
+                uint io = (indexOffset + i) << CellGcmOffsetTable.PageShift;
+                uint ea = address + (i << CellGcmOffsetTable.PageShift);
+                _offsetTable.MapEAIO(_memoryManager, ea, io);
+            }
+
+            _memoryManager.Write<BigEndian<uint>>(offsetPtr, indexOffset << CellGcmOffsetTable.PageShift);
+            return CellOk;
+        }
+
+        internal ulong CellGcmMapEAIOAddress(PpuThread ppu)
+        {
+            Console.WriteLine($"[{ppu.ThreadName}] [CellGcmSys] cellGcmMapEaIoAddress");
+
+            uint eaStart = ppu.ReadArg<uint>(Arg0);
+            uint ioStart = ppu.ReadArg<uint>(Arg1);
+            uint size = ppu.ReadArg<uint>(Arg2);
+
+            uint pageCount = size >> CellGcmOffsetTable.PageShift;
+
+            for (uint i = 0; i < pageCount; i++)
+            {
+                uint page = i << CellGcmOffsetTable.PageShift;
+                uint ea = eaStart + page;
+                uint io = ioStart + page;
+                _offsetTable.MapEAIO(_memoryManager, ea, io);
             }
 
             return CellOk;
@@ -541,72 +426,105 @@ namespace PS3Sharp.OS.Modules
         {
             // We ignore flags for now
             Console.WriteLine($"[{ppu.ThreadName}] [CellGcmSys] CellGcmMapEaIoAddressWithFlags . CellGcmMapEaIoAddress");
-            return CellGcmMapEaIoAddress(ppu);
+            return CellGcmMapEAIOAddress(ppu);
         }
 
         internal ulong CellGcmGetOffsetTable(PpuThread ppu)
         {
-            GuestPtr<CellGcmOffsetTable> offset_table_ptr = ppu.ReadArg<GuestPtr<CellGcmOffsetTable>>(Arg0);
+            GuestPtr<CellGcmOffsetTable> offsetTablePtr = ppu.ReadArg<GuestPtr<CellGcmOffsetTable>>(Arg0);
             Console.WriteLine($"[{ppu.ThreadName}] [CellGcmSys] cellGcmGetOffsetTable");
 
             // Copy our internal offset table
-            _memoryManager.Write(offset_table_ptr, OffsetTable);
+            _memoryManager.Write(offsetTablePtr, _offsetTable);
             return CellOk;
         }
 
         internal ulong CellGcmSetSecondVFrequency(PpuThread ppu)
         {
-            //TODO
-            Console.WriteLine($"[CellGcmSys] cellGcmSetSecondVFrequency");
+            // TODO
             return CellOk;
         }
 
         internal ulong CellGcmSetVBlankFrequency(PpuThread ppu)
         {
+            // TODO
             uint freq = ppu.ReadArg<uint>(Arg0);
-            Console.WriteLine($"[CellGcmSys] cellGcmSetVBlankFrequency");
             return CellOk;
         }
 
         internal ulong CellGcmSetVBlankHandler(PpuThread ppu)
-        { // very important
-            //TODO
-            Console.WriteLine($"[CellGcmSys] cellGcmSetVBlankHandler");
-            VblankHandler = ppu.ReadArg<GuestVoidPtr>(Arg0);
-
-            // throw new NotImplementedException();
+        { 
+            _rsx.VblankHandler = ppu.ReadArg<GuestVoidPtr>(Arg0);
             return CellOk;
         }
 
         internal ulong CellGcmSetFlipHandler(PpuThread ppu)
-        { // very important
-            Console.WriteLine($"[CellGcmSys] cellGcmSetFlipHandler");
-            FlipHandler = ppu.ReadArg<GuestVoidPtr>(Arg0);
+        { 
+            _rsx.FlipHandler = ppu.ReadArg<GuestVoidPtr>(Arg0);
             return CellOk;
         }
 
         internal ulong CellGcmGetLastFlipTime(PpuThread ppu)
         {
-            // Console.WriteLine($"[CellGcmSys] cellGcmGetLastFlipTime");
             return _rsx.LastFlipTime;
         }
 
         internal ulong CellGcmGetLastSecondVTime(PpuThread ppu)
         {
-            // Console.WriteLine($"[CellGcmSys] cellGcmGetLastSecondVTime");
+            // TODO
             return CellOk;
         }
 
         internal ulong CellGcmGetDefaultCommandWordSize(PpuThread ppu)
         {
-            Console.WriteLine($"[CellGcmSys] cellGcmGetDefaultCommandWordSize");
             return DefaultCommandWordSize;
         }
 
         internal ulong CellGcmGetDefaultSegmentWordSize(PpuThread ppu)
         {
-            Console.WriteLine($"[CellGcmSys] cellGcmGetDefaultSegmentWordSize");
             return DefaultSegmentWordSize;
+        }
+
+        private void AllocateGcmMemory(PpuThread ppu)
+        {
+            // Allocate Gcm types
+
+            // Allocate config and context
+            _gcmConfigPtr = _memoryManager.Allocator.AllocateVirtualMemory(_configSize, alignment: 16).VirtualAddress;
+            _gcmCtxPtr = _memoryManager.Allocator.AllocateVirtualMemory(_ctxSize, alignment: 16).VirtualAddress;
+
+            // Allocate ctrl and labels
+            _gcmCtrlPtr = _memoryManager.Allocator.AllocateVirtualMemory(_ctrlSize, alignment: 16).VirtualAddress;
+            _labelsPtr = _memoryManager.Allocator.AllocateVirtualMemory(LabelsSize, alignment: 16).VirtualAddress;
+        }
+
+        private void InitOffsetTable(in CellGcmConfig config)
+        {
+            // Allocate table memory
+            MemoryManager.MemoryBlock block = _memoryManager.Allocator.AllocateVirtualMemory(CellGcmOffsetTable.TableByteSize);
+            _memoryManager.ClearVirtualMemory(block.VirtualAddress, (int)block.Size, 0xFF); // The table is initialized to all 0xFF
+
+            _offsetTable = new()
+            {
+                IOTableAddress = block.VirtualAddress,
+                EATableAddress = block.VirtualAddress + (CellGcmOffsetTable.IOEntriesCount * CellGcmOffsetTable.EntrySize)
+            };
+
+            // Initial mapping of all IO pages to low EA pages
+            uint ioBase = config.IOAddress;
+            uint eaBase = 0;
+            uint pageCount = config.IOMemorySize >> CellGcmOffsetTable.PageShift;
+
+            for (uint page = 0; page < pageCount; page++)
+            {
+                uint io = ioBase + (page << CellGcmOffsetTable.PageShift);
+                uint eaa = eaBase + (page << CellGcmOffsetTable.PageShift);
+
+                _offsetTable.MapEAIO(_memoryManager, io, eaa);
+            }
+
+            // Copy offset table to Rsx
+            _rsx.OffsetTable = _offsetTable;
         }
     }
 }

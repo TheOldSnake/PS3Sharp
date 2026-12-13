@@ -2,7 +2,20 @@
 {
     internal static class RsxConstants
     {
-        internal enum RsxVertexFormat : int
+        internal enum GcmLocation : int
+        {
+            GcmLocationRsx = 0,     // Memory buffer is located in RSX memory.
+            GcmLocationCell = 1,    // Memory buffer is located in main memory.
+            GcmLocationReport = 2,  // Memory buffer is located in report memory.
+        }
+
+        internal enum GcmFlipStatus : ulong
+        {
+            Done = 0,
+            Waiting = 1,
+        }
+
+        internal enum GcmVertexFormat : int
         {
             Undefined = 0,
             NormalizedSigned16 = 1,
@@ -14,7 +27,7 @@
             Unsigned8 = 7
         }
 
-        internal enum RsxTextureFormat : int
+        internal enum GcmTextureFormat : int
         {
             L8 = 0x00000100,
             A1r5g5b5 = 0x00000200,
@@ -28,13 +41,13 @@
             A8l8 = 0x00001800,
         }
 
-        internal enum RsxIndexArrayType : int
+        internal enum GcmIndexArrayType : int
         {
             IndexArrayI32 = 0,
             IndexArrayI16 = 1
         }
 
-        internal enum RsxPrimitive : int
+        internal enum GcmPrimitive : int
         {
             Points = 1,
             Lines = 2,
@@ -48,7 +61,7 @@
             Polygon = 10
         }
 
-        internal enum RsxBlendFactor : int
+        internal enum GcmBlendFactor : int
         {
             Zero = 0x00000000,
             One = 0x00000001,
@@ -70,7 +83,7 @@
             OneMinusConstantAlpha = 0x00008004,
         }
 
-        internal enum RsxBlendEquation : int
+        internal enum GcmBlendEquation : int
         {
             Add = 0x00008006,
             Min = 0x00008007,
@@ -82,7 +95,7 @@
             ReverseAddSigned = 0x0000F007,
         }
 
-        internal enum RsxSwizzleChannel : int
+        internal enum GcmSwizzleChannel : int
         {
             A = 0,
             R = 1,

@@ -20,7 +20,12 @@ namespace PS3Sharp
         private readonly ThreadManager _threadManager;
         private readonly PrxManager _prxManager;
         private readonly FileSystemManager _fileSystemManager;
-        private readonly RsxSubsystem _rsxSubSystem;
+
+        private RealitySynthesizer _rsx { get; }
+        private CellGcmSys _gcm { get; }
+        private EmulatorWindow _widnow { get; }
+
+
         private readonly CellPad _cellPad;
         private readonly CellGame _cellGame;
         private readonly Lv2SyscallDispatcher _lv2SyscallDispatcher;
@@ -37,10 +42,12 @@ namespace PS3Sharp
             _threadManager        = new(_memoryManager, _ppuRecompiler);
             _prxManager           = new(_memoryManager);
             _fileSystemManager    = new(_memoryManager);
-            _rsxSubSystem         = new(_threadManager, _memoryManager, _fileSystemManager);
-            _cellPad              = new(_memoryManager, _rsxSubSystem.Widnow.JoystickReader);
+            _widnow               = new(_threadManager, _fileSystemManager);
+            _cellPad              = new(_memoryManager, _widnow.JoystickReader);
             _cellGame             = new(_memoryManager, _fileSystemManager);
-            _lv2SyscallDispatcher = new(_prxManager, _modulePatcher, _threadManager, _memoryManager, _fileSystemManager, _rsxSubSystem.Gcm, _cellPad, _cellGame);
+            _rsx                  = _threadManager.CreateRSXThread(_widnow);
+            _gcm                  = new(_memoryManager, _rsx);
+            _lv2SyscallDispatcher = new(_prxManager, _modulePatcher, _threadManager, _memoryManager, _fileSystemManager, _gcm, _cellPad, _cellGame);
         }
 
         internal void RunEmulator()

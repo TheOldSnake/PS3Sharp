@@ -95,14 +95,14 @@ namespace PS3Sharp
             }
         }
 
-        internal RealitySynthesizer CreateRSXThread(EmulatorWindow window, CellGcmSys cellGcmSys)
+        internal RealitySynthesizer CreateRSXThread(EmulatorWindow window)
         {
             if (_hasCreatedRSXThread)
             {
                 throw new InvalidOperationException($"[ThreadManager] Only one RSX thread is allowed");
             }
 
-            _rsxThread = new(this, _memoryManager, window, cellGcmSys);
+            _rsxThread = new(this, _memoryManager, window);
             _hasCreatedRSXThread = true;
 
             return _rsxThread;

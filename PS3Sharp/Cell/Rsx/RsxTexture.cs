@@ -1,5 +1,6 @@
 using PS3Sharp.GuestMemory;
 using System.IO.Hashing;
+using static PS3Sharp.Cell.Rsx.RealitySynthesizer;
 using static PS3Sharp.Cell.Rsx.RsxConstants;
 
 namespace PS3Sharp.Cell.Rsx
@@ -11,19 +12,19 @@ namespace PS3Sharp.Cell.Rsx
 
         internal readonly struct RsxSwizzle
         {
-            internal readonly RsxSwizzleChannel A { get; init; }
-            internal readonly RsxSwizzleChannel R { get; init; }
-            internal readonly RsxSwizzleChannel G { get; init; }
-            internal readonly RsxSwizzleChannel B { get; init; }
+            internal readonly GcmSwizzleChannel A { get; init; }
+            internal readonly GcmSwizzleChannel R { get; init; }
+            internal readonly GcmSwizzleChannel G { get; init; }
+            internal readonly GcmSwizzleChannel B { get; init; }
         }
 
         private static readonly string[] _swizzleStringTable = ["a", "r", "g", "b"];
         internal static readonly RsxSwizzle DefaultSwizzle = new()
         {
-            A = RsxSwizzleChannel.A,
-            R = RsxSwizzleChannel.R,
-            G = RsxSwizzleChannel.G,
-            B = RsxSwizzleChannel.B,
+            A = GcmSwizzleChannel.A,
+            R = GcmSwizzleChannel.R,
+            G = GcmSwizzleChannel.G,
+            B = GcmSwizzleChannel.B,
         };
 
         // Data buffer
@@ -31,7 +32,7 @@ namespace PS3Sharp.Cell.Rsx
         private int _lastSize;
 
         // Atributes 
-        internal uint Address => rsx.OffsetToAddress(Offset, MemoryLocation); // Final address
+        internal uint Address => rsx.OffsetToAddress(Offset, (GcmLocation)MemoryLocation); // Final address
         internal uint Offset { get; set; }         // Offset in memory     
         internal uint MemoryLocation { get; set; } // RSX memory or CELL
         internal uint Format { get; set; }
@@ -47,12 +48,12 @@ namespace PS3Sharp.Cell.Rsx
         internal TextureCacheKey CacheKey { get; set; } = new();
 
         internal RsxSwizzle Swizzle => GetSwizzle();
-        internal RsxTextureFormat PixelFormatValue => (RsxTextureFormat)(Format & 0x00001F00);
+        internal GcmTextureFormat PixelFormatValue => (GcmTextureFormat)(Format & 0x00001F00);
         internal bool IsSurface => rsx.AddressIsSurface(Address);
         internal bool IsCompressed => 
-            PixelFormatValue == RsxTextureFormat.Dxt1 ||
-            PixelFormatValue == RsxTextureFormat.Dxt3 || 
-            PixelFormatValue == RsxTextureFormat.Dxt5;
+            PixelFormatValue == GcmTextureFormat.Dxt1 ||
+            PixelFormatValue == GcmTextureFormat.Dxt3 || 
+            PixelFormatValue == GcmTextureFormat.Dxt5;
 
         internal int BytesPerPixel => GetBytesPerPixel();
 
@@ -81,7 +82,7 @@ namespace PS3Sharp.Cell.Rsx
 
         private RsxSwizzle GetSwizzle()
         {
-            RsxTextureFormat pixelFormat = PixelFormatValue;
+            GcmTextureFormat pixelFormat = PixelFormatValue;
             int swizzle = (int)SwizzleValue;
 
             // the encoding index here is reversed (WZYX)
@@ -99,41 +100,41 @@ namespace PS3Sharp.Cell.Rsx
 
             // CELL_GCM_TEXTURE_B8 is a single channel format,
             // we use the RED channel for all of them
-            if (pixelFormat == RsxTextureFormat.L8)
+            if (pixelFormat == GcmTextureFormat.L8)
             {
                 return new RsxSwizzle 
                 {
-                    A = RsxSwizzleChannel.R,
-                    R = RsxSwizzleChannel.R,
-                    G = RsxSwizzleChannel.R,
-                    B = RsxSwizzleChannel.R,
+                    A = GcmSwizzleChannel.R,
+                    R = GcmSwizzleChannel.R,
+                    G = GcmSwizzleChannel.R,
+                    B = GcmSwizzleChannel.R,
                 };
             }
 
             // NV40TCL_TEX_FORMAT_FORMAT_G8B8 
-            if (pixelFormat == RsxTextureFormat.G8b8)
+            if (pixelFormat == GcmTextureFormat.G8b8)
             {
                 return new RsxSwizzle 
                 {
-                    A = RsxSwizzleChannel.R, 
-                    R = RsxSwizzleChannel.G, 
-                    G = RsxSwizzleChannel.R, 
-                    B = RsxSwizzleChannel.G
+                    A = GcmSwizzleChannel.R, 
+                    R = GcmSwizzleChannel.G, 
+                    G = GcmSwizzleChannel.R, 
+                    B = GcmSwizzleChannel.G
                 };
             }
 
             // TODO: Handle more special cases
 
-            if (pixelFormat == RsxTextureFormat.A8r8g8b8 && !IsSurface)
+            if (pixelFormat == GcmTextureFormat.A8r8g8b8 && !IsSurface)
             {
                 // For A8R8G8B8 mode we used BGRA which sets the color channels correctly
                 // We have to reverse the swizzle lookup because our tabel is ARGB, but the indexer is BRGA
                 return new RsxSwizzle
                 {
-                    A = (RsxSwizzleChannel)(3 - sw_a),
-                    R = (RsxSwizzleChannel)(3 - sw_r),
-                    G = (RsxSwizzleChannel)(3 - sw_g),
-                    B = (RsxSwizzleChannel)(3 - sw_b)
+                    A = (GcmSwizzleChannel)(3 - sw_a),
+                    R = (GcmSwizzleChannel)(3 - sw_r),
+                    G = (GcmSwizzleChannel)(3 - sw_g),
+                    B = (GcmSwizzleChannel)(3 - sw_b)
                 };
             }
 
@@ -141,10 +142,10 @@ namespace PS3Sharp.Cell.Rsx
             // so we keep the indexer reversed too, so it matches the channels
             return new RsxSwizzle
             {
-                A = (RsxSwizzleChannel)sw_a,
-                R = (RsxSwizzleChannel)sw_r,
-                G = (RsxSwizzleChannel)sw_g,
-                B = (RsxSwizzleChannel)sw_b
+                A = (GcmSwizzleChannel)sw_a,
+                R = (GcmSwizzleChannel)sw_r,
+                G = (GcmSwizzleChannel)sw_g,
+                B = (GcmSwizzleChannel)sw_b
             };
         }
 
@@ -152,10 +153,10 @@ namespace PS3Sharp.Cell.Rsx
         {
             return PixelFormatValue switch
             {
-                RsxTextureFormat.A8r8g8b8 => 4,
-                RsxTextureFormat.R5g6b5 => 2,
-                RsxTextureFormat.G8b8 => 2,
-                RsxTextureFormat.L8 => 1,
+                GcmTextureFormat.A8r8g8b8 => 4,
+                GcmTextureFormat.R5g6b5 => 2,
+                GcmTextureFormat.G8b8 => 2,
+                GcmTextureFormat.L8 => 1,
                 _ => throw new NotImplementedException($"[RSX] TODO: Texture Format = 0x{PixelFormatValue:X8}"),
             };
         }
@@ -173,9 +174,9 @@ namespace PS3Sharp.Cell.Rsx
 
             int bytesPerBlock = PixelFormatValue switch
             {
-                RsxTextureFormat.Dxt1 => 8,
-                RsxTextureFormat.Dxt3 => 16,
-                RsxTextureFormat.Dxt5 => 16,
+                GcmTextureFormat.Dxt1 => 8,
+                GcmTextureFormat.Dxt3 => 16,
+                GcmTextureFormat.Dxt5 => 16,
                 _ => throw new Exception($"Texture format 0x{PixelFormatValue:X8} is not compressed"),
             };
 

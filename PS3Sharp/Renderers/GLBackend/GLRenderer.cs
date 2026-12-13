@@ -175,7 +175,7 @@ namespace PS3Sharp.Renderers.GLBackend
             }
         }
 
-        public void SetBlendSrcFactors(RsxBlendFactor srcFactor, RsxBlendFactor srcAlphaFactor)
+        public void SetBlendSrcFactors(GcmBlendFactor srcFactor, GcmBlendFactor srcAlphaFactor)
         {
             BlendingFactorSrc src = GetSrcBlendFactors(srcFactor);
             BlendingFactorSrc srcAlpha = GetSrcBlendFactors(srcAlphaFactor);
@@ -186,7 +186,7 @@ namespace PS3Sharp.Renderers.GLBackend
             GL.BlendFuncSeparate(_state.SrcFactor, _state.DestFactor, _state.SrcAlphaFactor, _state.DestAlphaFactor);
         }
 
-        public void SetBlendDestFactors(RsxBlendFactor destFactor, RsxBlendFactor destAlphaFactor)
+        public void SetBlendDestFactors(GcmBlendFactor destFactor, GcmBlendFactor destAlphaFactor)
         {
             BlendingFactorDest dest = GetDestBlendFactors(destFactor);
             BlendingFactorDest destAlpha = GetDestBlendFactors(destAlphaFactor);
@@ -197,7 +197,7 @@ namespace PS3Sharp.Renderers.GLBackend
             GL.BlendFuncSeparate(_state.SrcFactor, _state.DestFactor, _state.SrcAlphaFactor, _state.DestAlphaFactor);
         }
 
-        public void SetBlendEquation(RsxBlendEquation rgb, RsxBlendEquation alpha)
+        public void SetBlendEquation(GcmBlendEquation rgb, GcmBlendEquation alpha)
         {
             BlendEquationMode rgbMode = GetBlendEquationMode(rgb);
             BlendEquationMode alphaMode = GetBlendEquationMode(rgb);
@@ -243,7 +243,7 @@ namespace PS3Sharp.Renderers.GLBackend
             GL.Scissor(_state.ScissorX, _state.ScissorY, _state.ScissorWidth, _state.ScissorHeight);
         }
 
-        public void IndexBatchDraw(RsxPrimitive mode, int count, RsxIndexArrayType indexArrayType, ReadOnlySpan<byte> indices)
+        public void IndexBatchDraw(GcmPrimitive mode, int count, GcmIndexArrayType indexArrayType, ReadOnlySpan<byte> indices)
         {
             DrawElementsType type = GetDrawElementsType(indexArrayType);
             PrimitiveType primitive = GetPrimitiveType(mode);
@@ -255,7 +255,7 @@ namespace PS3Sharp.Renderers.GLBackend
             GL.DrawElements(primitive, count, type, 0);
         }
 
-        public void VertexBatchDraw(RsxPrimitive mode, int first, int count)
+        public void VertexBatchDraw(GcmPrimitive mode, int first, int count)
         {
             PrimitiveType primitive = GetPrimitiveType(mode);
 

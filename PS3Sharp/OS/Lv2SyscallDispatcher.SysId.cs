@@ -144,7 +144,7 @@ namespace PS3Sharp.OS
 
             // debug
             SysDbgPpuExceptionHandler = 0x3DC,
-            CellGCMCallback = CellGcmSys.RSXCallbackSysId,
+            CellGCMCallback = CellGcmSys.RsxCallbackSysId,
             ModuleCall = ModulePatcher.ModuleCallSysId
         }
     }

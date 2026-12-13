@@ -3,45 +3,22 @@ using PS3Sharp.Common;
 using System.Numerics;
 using System.Runtime.CompilerServices;
 using static PS3Sharp.Cell.Rsx.RsxConstants;
+using static PS3Sharp.OS.Modules.CellGcmSys;
 
 namespace PS3Sharp.Cell.Rsx
 {
     internal sealed partial class RealitySynthesizer
     {
-        internal void HandleInstruction(RsxCommand command, ref CellGcmCtrlRegister ctrl)
+        internal uint HandleInstruction(RsxCommand command, uint parametersAddress)
         {
             // Create a fifo command
-            uint parameterAddress = _cellGcmSys.IoToEa(ctrl.Get);
-            RsxFifoCommand fifo = new(command, parameterAddress, _memoryManager);
-
-            // Update get
-            ctrl.Get += (uint)command.MethodCount * 4;
+            RsxFifoCommand fifo = new(command, parametersAddress, _memoryManager);
 
             // TODO: Lookup table
             while (!fifo.IsCompleted)
             {
                 switch (fifo.CurrentCommand)
                 {
-                    case NvCommand.Nv40TclNop:                  /* NOP */
-                    case NvCommand.Nv40TclVtxCacheInvalidate:   /* NOP?? */
-                    case NvCommand.Nv40TclVtxCacheInvalidate2:  /* NOP?? */
-
-                    case NvCommand.Nv40TclPolygonOffsetFillEnable:
-                    case NvCommand.Nv40TclPolygonOffsetFactor:
-                    case NvCommand.Nv40TclCullFace:
-                    case NvCommand.Nv40TclCullFaceEnable:
-                    case NvCommand.Nv40TclStencilBackEnable:
-                    case NvCommand.Nv40TclFpPacker:
-                    case NvCommand.Nv40TclPolygonModeFront:
-                    case NvCommand.Nv40TclDepthBoundsMin:
-                    case NvCommand.Nv40TclDepthBoundsTestEnable:
-                    case NvCommand.Nv40TclAntiAliasingControl:
-                    case NvCommand.Nv303dAlphaFuncEnable:
-                    case NvCommand.Nv303dFogEnable:
-
-                        fifo.ClearFifo();
-                        break;
-
                     case NvCommand.GcmFlip:
                         Flip(ref fifo);
                         break;
@@ -56,7 +33,7 @@ namespace PS3Sharp.Cell.Rsx
                         break;
 
                     case NvCommand.Nv406eTclSetCtxDmaSemaphore:
-                        SET_CTX_DMA_SEMAPHORE(ref fifo);
+                        SetCtxDmaSemaphore(ref fifo);
                         break;
 
                     case NvCommand.Nv40TclSemaphoreBackendwriteRelease:
@@ -138,7 +115,7 @@ namespace PS3Sharp.Cell.Rsx
                     case NvCommand.Nv40TclDmaColor1:
                     case NvCommand.Nv40TclDmaColor2:
                     case NvCommand.Nv40TclDmaColor3:
-                        DMAColor(ref fifo);
+                        DmaColor(ref fifo);
                         break;
 
                     case NvCommand.Nv34TclPrimitive3dDmaInMemory0:
@@ -150,7 +127,7 @@ namespace PS3Sharp.Cell.Rsx
                     case NvCommand.Nv34TclPrimitive3dDmaInMemory6:
                     case NvCommand.Nv34TclPrimitive3dDmaInMemory7:
                     case NvCommand.Nv34TclPrimitive3dDmaInMemory8:
-                        Primitive_3D_DMA_In_Memory(ref fifo);
+                        Primitive3DDmaInMemory(ref fifo);
                         break;
 
                     case NvCommand.Nv40TclRtFormat:
@@ -217,23 +194,23 @@ namespace PS3Sharp.Cell.Rsx
                         break;
 
                     case NvCommand.Nv40TclVpUploadFromId:
-                        VP_UploadFromID(ref fifo);
+                        VPUploadFromId(ref fifo);
                         break;
 
                     case NvCommand.Nv40TclVpStartFromId:
-                        VP_StartFromID(ref fifo);
+                        VPStartFromId(ref fifo);
                         break;
 
                     case NvCommand.Nv40TclVpUploadInst:
-                        VP_UploadInstructions(ref fifo);
+                        VPUploadInstructions(ref fifo);
                         break;
 
                     case NvCommand.Nv40TclVpAttribEn:
-                        VP_AttributeEnable(ref fifo);
+                        VPAttributeEnable(ref fifo);
                         break;
 
                     case NvCommand.Nv40TclVpResultEn:
-                        VP_ResultEnable(ref fifo);
+                        VPResultEnable(ref fifo);
                         break;
 
                     case NvCommand.Nv40TclTransformTimeout:
@@ -241,19 +218,19 @@ namespace PS3Sharp.Cell.Rsx
                         break;
 
                     case NvCommand.Nv40TclVpUploadConstId:
-                        VP_UploadConstantID(ref fifo);
+                        VPUploadConstantId(ref fifo);
                         break;
 
                     case NvCommand.Nv40TclVpUploadConstX:
-                        VP_UploadConstantX(ref fifo);
+                        VPUploadConstantX(ref fifo);
                         break;
 
                     case NvCommand.Nv40TclFpAddress:
-                        FP_Address(ref fifo);
+                        FPAddress(ref fifo);
                         break;
 
                     case NvCommand.Nv40TclFpControl:
-                        FP_Control(ref fifo);
+                        FPControl(ref fifo);
                         break;
 
                     case NvCommand.Nv40TclClipPlaneEnable:
@@ -568,14 +545,34 @@ namespace PS3Sharp.Cell.Rsx
                         DividerFrequencyOp(ref fifo);
                         break;
 
+                    case NvCommand.Nv40TclNop:
+                    case NvCommand.Nv40TclVtxCacheInvalidate:
+                    case NvCommand.Nv40TclVtxCacheInvalidate2:
+
+                    case NvCommand.Nv40TclPolygonOffsetFillEnable:
+                    case NvCommand.Nv40TclPolygonOffsetFactor:
+                    case NvCommand.Nv40TclCullFace:
+                    case NvCommand.Nv40TclCullFaceEnable:
+                    case NvCommand.Nv40TclStencilBackEnable:
+                    case NvCommand.Nv40TclFpPacker:
+                    case NvCommand.Nv40TclPolygonModeFront:
+                    case NvCommand.Nv40TclDepthBoundsMin:
+                    case NvCommand.Nv40TclDepthBoundsTestEnable:
+                    case NvCommand.Nv40TclAntiAliasingControl:
+                    case NvCommand.Nv303dAlphaFuncEnable:
+                    case NvCommand.Nv303dFogEnable:
+
                     default:
-                        //Console.WriteLine($"[RSX] Unknown MethodRegister: {methodRegister:X} raw = {command.Raw:X8} param_count = {param.Count}");
+                        //Console.WriteLine($"[Rsx] Unknown MethodRegister: {fifo.CurrentCommand:X}");
                         fifo.ClearFifo();
                         break;
                 }
 
                 fifo.UpdateCommand();
             }
+
+            // Return advance amount
+            return (uint)command.MethodCount * 4;
         }
 
         private void Flip(ref RsxFifoCommand fifo)
@@ -589,85 +586,103 @@ namespace PS3Sharp.Cell.Rsx
                 CurrentState.FrameDirty = false;
             }
 
-            if (!_cellGcmSys.FlipHandler.IsNullPtr)
+            if (!FlipHandler.IsNullPtr)
             {
-                PpuInterpreter.ExecuteFunction(_RSX_PPU_Thread, _cellGcmSys.FlipHandler, toc: true, [1, 0, 0, 0, 0]);
+                ArgumentNullException.ThrowIfNull(PpuCallbackThread);
+                PpuInterpreter.ExecuteFunction(PpuCallbackThread, FlipHandler, toc: true, [1, 0, 0, 0, 0]);
             }
 
-            _memoryManager.Write<BigEndian<ulong>>(LabelsPtr + 0x10, 0);
-            _memoryManager.Write<BigEndian<ulong>>(LabelsPtr + 0x10 + 0x8, 0);
+            unsafe
+            {
+                // Writing 0 does not need endianness flip
+                ulong* ptr = _memoryManager.GetPtr<ulong>(_labelsPtr + 0x10);
+                Volatile.Write(ref ptr[0], 0);
+                Volatile.Write(ref ptr[1], 0);
+            }
 
-            //Console.WriteLine($"[RSX] Flipped");
+            //Console.WriteLine($"[Rsx] Flipped");
 
             LastFlipTime = Utility.ReadTime_Microseconds() * 8;
-            Interlocked.Exchange<ulong>(ref _cellGcmSys.FlipStatus, 0);
+            SetFlipStatus(GcmFlipStatus.Done);
         }
 
         private void Vblank()
         {
-            if (!_cellGcmSys.VblankHandler.IsNullPtr)
+            if (!VblankHandler.IsNullPtr)
             {
-                PpuInterpreter.ExecuteFunction(_RSX_PPU_Thread, _cellGcmSys.VblankHandler, toc: true, [1, 0, 0, 0, 0]);
+                ArgumentNullException.ThrowIfNull(PpuCallbackThread);
+                PpuInterpreter.ExecuteFunction(PpuCallbackThread, VblankHandler, toc: true, [1, 0, 0, 0, 0]);
             }
         }
 
         private void SetRef(ref RsxFifoCommand fifo)
         {
-            uint ref_value = fifo.ReadNextParameter();
+            BigEndian<uint> value = fifo.ReadNextParameter();
 
-            CellGcmCtrlRegister ctrl = _memoryManager.Read<CellGcmCtrlRegister>(CtrlPtr);
-            ctrl.Ref = ref_value;
-            _memoryManager.Write<CellGcmCtrlRegister>(CtrlPtr, ctrl);
+            using (RsxLock.EnterScope())
+            {
+                unsafe
+                {
+                    CellGcmCtrl* ctrl = _memoryManager.GetPtr(_ctrlPtr);
+                    ref uint reference = ref BigEndian<uint>.GetBERef(ref ctrl->Ref);
+                    Volatile.Write(ref reference, value.RawBE);
+                }
+            }
         }
 
         private void SemaphoreBackendwriteOffset(ref RsxFifoCommand fifo)
         {
             CurrentState.CurrentSemaphoreOffset = fifo.ReadNextParameter();
-            //Console.WriteLine($"[RSX] SemaphoreBackendwriteOffset = [{CurrentState.CurrentSemaphoreOffset}]");
+            //Console.WriteLine($"[Rsx] SemaphoreBackendwriteOffset = [{CurrentState.CurrentSemaphoreOffset}]");
         }
 
-        private void SET_CTX_DMA_SEMAPHORE(ref RsxFifoCommand fifo)
+        private void SetCtxDmaSemaphore(ref RsxFifoCommand fifo)
         {
             CurrentState.CurrentSemaphoreLocation = fifo.ReadNextParameter() & 1;
         }
 
         private void SemaphoreBackendwriteRelease(ref RsxFifoCommand fifo)
         {
-            // wvalue is: u32 wvalue = (value&0xff00ff00) | ((value>>16)&0xff) | ((value&0xff)<<16);
+            // wvalue = (value&0xff00ff00) | ((value>>16)&0xff) | ((value&0xff)<<16);
             // Reverse it
             uint wvalue = fifo.ReadNextParameter();
-            uint value = (wvalue & 0xff00ff00) | ((wvalue & 0xff) << 16) | ((wvalue >> 16) & 0xff);
-            _memoryManager.Write<BigEndian<uint>>(LabelsPtr + CurrentState.CurrentSemaphoreOffset, value);
-            //Console.WriteLine($"[RSX] SemaphoreBackendwriteRelease [{CurrentState.CurrentSemaphoreOffset}] = 0x{value:X8}");
+            BigEndian<uint> value = (wvalue & 0xff00ff00) | ((wvalue & 0xff) << 16) | ((wvalue >> 16) & 0xff);
+
+            unsafe
+            {
+                uint* ptr = _memoryManager.GetPtr<uint>(_labelsPtr + CurrentState.CurrentSemaphoreOffset);
+                Volatile.Write(ref *ptr, value.RawBE);
+            }
+
+            //Console.WriteLine($"[Rsx] SemaphoreBackendwriteRelease [{CurrentState.CurrentSemaphoreOffset}] = 0x{value:X8}");
         }
 
         private void SemaphoreAcquire(ref RsxFifoCommand fifo)
         {
-            BigEndian<uint> arg = fifo.ReadNextParameter();
-
-            // This command makes RSX waits until semaphore value == argument
-            // We just compare the values as big endian instead of reversing every time
-
-            GuestPtr<BigEndian<uint>> ptr = LabelsPtr + CurrentState.CurrentSemaphoreOffset;
-
-            //while (Volatile.Read(ref be_val) != arg.RawBE) {
-            //    Thread.Yield();
-            //}
+            // TODO - how does it work?
         }
 
         private void SemaphoreRelease(ref RsxFifoCommand fifo)
         {
-            uint value = fifo.ReadNextParameter();
-            _memoryManager.Write<BigEndian<uint>>(LabelsPtr + CurrentState.CurrentSemaphoreOffset, value);
-            //Console.WriteLine($"[RSX] SemaphoreRelease [{CurrentState.CurrentSemaphoreOffset}] = 0x{value:X8}");
+            BigEndian<uint> value = fifo.ReadNextParameter();
+
+            unsafe
+            {
+                uint* ptr = _memoryManager.GetPtr<uint>(_labelsPtr + CurrentState.CurrentSemaphoreOffset);
+                Volatile.Write(ref *ptr, value.RawBE);
+            }
+
+            //Console.WriteLine($"[Rsx] SemaphoreRelease [{CurrentState.CurrentSemaphoreOffset}] = 0x{value:X8}");
         }
 
         internal void DividerFrequencyOp(ref RsxFifoCommand fifo)
         {
+            // TODO
             uint op = fifo.ReadNextParameter();
+
             if (op != 0)
             {
-                Console.WriteLine($"[RSX] NV40TCL_DIVIDER_FREQUENCY_OP = 0x{op:X8}");
+                Console.WriteLine($"[Rsx] DividerFrequencyOp = 0x{op:X8}");
             }
         }
 
@@ -685,31 +700,34 @@ namespace PS3Sharp.Cell.Rsx
 
         private void Primitive3DFogColor(ref RsxFifoCommand fifo)
         {
+            // TODO
             uint fogColor = fifo.ReadNextParameter();
         }
 
         private void ViewPortHorizontal(ref RsxFifoCommand fifo)
         {
+            // TODO
             uint w = fifo.ReadNextParameter() >> 16;
             uint h = fifo.ReadNextParameter() >> 16;
         }
 
         private void ViewPortVertical(ref RsxFifoCommand fifo)
         {
+            // TODO
             uint p1 = fifo.ReadNextParameter();
             uint p2 = fifo.ReadNextParameter();
         }
 
         private void DepthRange(ref RsxFifoCommand fifo)
         {
-            //TODO
+            // TODO
             float min = Unsafe.BitCast<uint, float>(fifo.ReadNextParameter());
             float max = Unsafe.BitCast<uint, float>(fifo.ReadNextParameter());
         }
 
         private void ViewPortOffset(ref RsxFifoCommand fifo)
         {
-            //TODO
+            // TODO
             int index = (int)((fifo.CurrentCommand - NvCommand.Nv40TclViewportOffsetX) >> 2);
             uint raw = fifo.ReadNextParameter();
             float value = Unsafe.BitCast<uint, float>(raw);
@@ -725,7 +743,7 @@ namespace PS3Sharp.Cell.Rsx
 
         private void ViewPortScale(ref RsxFifoCommand fifo)
         {
-            //TODO
+            // TODO
             int index = (int)((fifo.CurrentCommand - NvCommand.Nv40TclViewportScaleX) >> 2);
             uint raw = fifo.ReadNextParameter();
             float value = Unsafe.BitCast<uint, float>(raw);
@@ -771,13 +789,13 @@ namespace PS3Sharp.Cell.Rsx
 
         private void ShadeModel(ref RsxFifoCommand fifo)
         {
-            //TODO
+            // TODO
             fifo.ClearFifo();
         }
 
         private void DepthWriteEnable(ref RsxFifoCommand fifo)
         {
-            //Depth Mask
+            // Depth Mask
             uint value = fifo.ReadNextParameter();
             CurrentState.DepthMask = value > 0;
             Renderer.SetDepthMask(CurrentState.DepthMask);
@@ -785,31 +803,31 @@ namespace PS3Sharp.Cell.Rsx
 
         private void FrontFace(ref RsxFifoCommand fifo)
         {
-            //TODO
+            // TODO
             fifo.ClearFifo();
         }
 
-        private void Primitive_3D_DMA_In_Memory(ref RsxFifoCommand fifo)
+        private void Primitive3DDmaInMemory(ref RsxFifoCommand fifo)
         {
-            //TODO
+            // TODO
             fifo.ClearFifo();
         }
 
-        private void DMAColor(ref RsxFifoCommand fifo)
+        private void DmaColor(ref RsxFifoCommand fifo)
         {
             if (fifo.CurrentCommand == NvCommand.Nv40TclDmaColor0)
             {
                 CurrentState.SurfaceALocation = fifo.ReadNextParameter();
             }
 
-            //TODO
+            // TODO
             fifo.ClearFifo();
         }
 
         private void RTFormat(ref RsxFifoCommand fifo)
         {
             // TODO
-            //Console.WriteLine($"RSX NV40TCL_RT_FORMAT");
+            // Console.WriteLine($"Rsx NV40TCL_RT_FORMAT");
 
             // format ?
             uint format = fifo.ReadNextParameter();
@@ -826,31 +844,31 @@ namespace PS3Sharp.Cell.Rsx
 
         private void ZetaPitch(ref RsxFifoCommand fifo)
         {
-            //TODO
+            // TODO
             fifo.ClearFifo();
         }
 
         private void Color2Pitch(ref RsxFifoCommand fifo)
         {
-            //TODO
+            // TODO
             fifo.ClearFifo();
         }
 
         private void Color3Pitch(ref RsxFifoCommand fifo)
         {
-            //TODO
+            // TODO
             fifo.ClearFifo();
         }
 
         private void RTEnable(ref RsxFifoCommand fifo)
         {
-            //TODO
+            // TODO
             fifo.ClearFifo();
         }
 
         private void WindowOffset(ref RsxFifoCommand fifo)
         {
-            //TODO
+            // TODO
             fifo.ClearFifo();
         }
 
@@ -869,7 +887,7 @@ namespace PS3Sharp.Cell.Rsx
                 CurrentState.SurfaceClipDirty = true;
             }
 
-            //Console.WriteLine($"[RSX] Surface Clip width = {width}");
+            //Console.WriteLine($"[Rsx] Surface Clip width = {width}");
         }
 
         private void RTVertical(ref RsxFifoCommand fifo)
@@ -887,12 +905,12 @@ namespace PS3Sharp.Cell.Rsx
                 CurrentState.SurfaceClipDirty = true;
             }
 
-            //Console.WriteLine($"[RSX] Surface Clip height = {height}");
+            //Console.WriteLine($"[Rsx] Surface Clip height = {height}");
         }
 
         private void ShaderWindow(ref RsxFifoCommand fifo)
         {
-            //TODO
+            // TODO
             fifo.ClearFifo();
         }
 
@@ -910,14 +928,11 @@ namespace PS3Sharp.Cell.Rsx
 
         private void ClearValueDepth(ref RsxFifoCommand fifo)
         {
-            //Console.WriteLine($"RSX NV40TCL_CLEAR_VALUE_DEPTH param_count = {command.MethodCount}");
             fifo.ClearFifo();
         }
 
         private void ClearBuffers(ref RsxFifoCommand fifo)
         {
-            //Console.WriteLine($"RSX NV40TCL_CLEAR_BUFFERS param_count = {command.MethodCount}");
-
             // ensure that we're clearing the target buffer
             BindSurfaceA();
 
@@ -944,53 +959,58 @@ namespace PS3Sharp.Cell.Rsx
 
         private void DepthControl(ref RsxFifoCommand fifo)
         {
+            // TODO
             fifo.ClearFifo();
         }
 
         private void ViewPortClipHorizontal(ref RsxFifoCommand fifo)
         {
+            // TODO
             fifo.ClearFifo();
         }
 
         //-----------------------------------------------Shader stuff-------------------------------------------------
-        private void VP_UploadFromID(ref RsxFifoCommand fifo)
+        private void VPUploadFromId(ref RsxFifoCommand fifo)
         {
             uint loadIndex = fifo.ReadNextParameter() * 4; // Index of instruction to load at in the buffer
             _vertexShaderGenerator.VertexShaderLoadIndex = loadIndex;
         }
 
-        private void VP_StartFromID(ref RsxFifoCommand fifo)
+        private void VPStartFromId(ref RsxFifoCommand fifo)
         {
             uint startIndex = fifo.ReadNextParameter() * 4; // Index of the first instruction in the program
             _vertexShaderGenerator.VertexShaderShaderStart = startIndex;
         }
 
-        private void VP_UploadInstructions(ref RsxFifoCommand fifo)
+        private void VPUploadInstructions(ref RsxFifoCommand fifo)
         {
-            //Console.WriteLine($"RSX NV40TCL_VP_UPLOAD_INST param_count = {param.Count}");
+            // Console.WriteLine($"Rsx NV40TCL_VP_UPLOAD_INST param_count = {param.Count}");
             _vertexShaderGenerator.UploadInstructions(fifo);
         }
 
-        private void VP_AttributeEnable(ref RsxFifoCommand fifo)
+        private void VPAttributeEnable(ref RsxFifoCommand fifo)
         {
+            // TODO
             uint mask = fifo.ReadNextParameter();
         }
 
-        private void VP_ResultEnable(ref RsxFifoCommand fifo)
+        private void VPResultEnable(ref RsxFifoCommand fifo)
         {
+            // TODO
             uint mask = fifo.ReadNextParameter();
         }
 
         private void TransformTimeout(ref RsxFifoCommand fifo)
         {
+            // TODO
             fifo.ClearFifo();
         }
 
-        private void VP_UploadConstantID(ref RsxFifoCommand fifo)
+        private void VPUploadConstantId(ref RsxFifoCommand fifo)
         {
-            uint loadPosition = fifo.ReadNextParameter(); //Get load position (first arg)
+            uint loadPosition = fifo.ReadNextParameter(); // Get load position (first arg)
 
-            //Console.WriteLine($"RSX NV40TCL_VP_UPLOAD_CONST_ID param_count = {command.MethodCount} load at: {loadPosition}");
+            //Console.WriteLine($"Rsx NV40TCL_VP_UPLOAD_CONST_ID param_count = {command.MethodCount} load at: {loadPosition}");
             //Console.WriteLine($"Expected count: {CurrentCommand.MethodCount}, actual params: {param.Count}");
 
             int index = (int)loadPosition * 4;
@@ -1010,43 +1030,47 @@ namespace PS3Sharp.Cell.Rsx
             }
         }
 
-        private void VP_UploadConstantX(ref RsxFifoCommand fifo)
+        private void VPUploadConstantX(ref RsxFifoCommand fifo)
         {
-            //uint id = (CurrentCommand.Raw - NV40TCL_VP_UPLOAD_CONST_X) / 16;
-            fifo.ClearFifo();
-
-            // todo
+            // TODO
             throw new Exception($"NV40TCL_VP_UPLOAD_CONST_X");
+
+            // uint id = (CurrentCommand.Raw - NV40TCL_VP_UPLOAD_CONST_X) / 16;
+            fifo.ClearFifo();
         }
 
-        // Sends the address of the fragment shader program 
-        private void FP_Address(ref RsxFifoCommand fifo)
+        private void FPAddress(ref RsxFifoCommand fifo)
         {
+            // Address of the fragment shader program 
             uint offset_loc = fifo.ReadNextParameter();
             uint offset = offset_loc & ~3U;
             uint loc = (offset_loc & 3) - 1;
 
-            uint address = OffsetToAddress(offset, loc);
+            uint address = OffsetToAddress(offset, (GcmLocation)loc);
             _fragmentShaderGenerator.FragmentShaderStartAddress = address;
         }
 
-        private void FP_Control(ref RsxFifoCommand fifo)
+        private void FPControl(ref RsxFifoCommand fifo)
         {
+            // TODO
             uint fp_control = fifo.ReadNextParameter();
         }
 
         private void ClipPlaneEnable(ref RsxFifoCommand fifo)
         {
+            // TODO
             fifo.ClearFifo();
         }
 
         private void TexCoordControl(ref RsxFifoCommand fifo)
         {
+            // TODO
             fifo.ClearFifo();
         }
 
         private void SetContextDMAImageDest(ref RsxFifoCommand fifo)
         {
+            // TODO
             fifo.ClearFifo();
         }
 
@@ -1057,13 +1081,14 @@ namespace PS3Sharp.Cell.Rsx
 
         private void SetColorFormat(ref RsxFifoCommand fifo)
         {
+            // TODO
             fifo.ClearFifo();
         }
 
-        // Sets the position for NV308A_COLOR
         private void Point_Position(ref RsxFifoCommand fifo)
         {
-            //Still needs to be figured out
+            // Sets the position for NV308A_COLOR
+            // Still needs to be figured out
             uint point = fifo.ReadNextParameter();
             CurrentState.PointX = point & 0xFFFF;
             CurrentState.PointY = point >> 16;
@@ -1071,13 +1096,14 @@ namespace PS3Sharp.Cell.Rsx
 
         private void SizeOut(ref RsxFifoCommand fifo)
         {
+            // TODO
             fifo.ClearFifo();
         }
 
         // Sends a fragment uniform at the positions set by NV308A_POINT
         private void Point_Color(ref RsxFifoCommand fifo)
         {
-            //Still needs to be figured out
+            // Still needs to be figured out
 
             uint address = OffsetToAddress((CurrentState.PointX << 2) + CurrentState.DestOffset, 0);
 
@@ -1113,8 +1139,8 @@ namespace PS3Sharp.Cell.Rsx
         {
             uint value = fifo.ReadNextParameter();
 
-            CurrentState.CurrentBlendSrcFactor = (RsxBlendFactor)(value & 0xFFFF);
-            CurrentState.CurrentBlendSrcAlphaFactor = (RsxBlendFactor)(value >> 16);
+            CurrentState.CurrentBlendSrcFactor = (GcmBlendFactor)(value & 0xFFFF);
+            CurrentState.CurrentBlendSrcAlphaFactor = (GcmBlendFactor)(value >> 16);
 
             Renderer.SetBlendSrcFactors(CurrentState.CurrentBlendSrcFactor, CurrentState.CurrentBlendSrcAlphaFactor);
         }
@@ -1123,8 +1149,8 @@ namespace PS3Sharp.Cell.Rsx
         {
             uint value = fifo.ReadNextParameter();
 
-            CurrentState.CurrentBlendDestFactor = (RsxBlendFactor)(value & 0xFFFF);
-            CurrentState.CurrentBlendDestAlphaFactor = (RsxBlendFactor)(value >> 16);
+            CurrentState.CurrentBlendDestFactor = (GcmBlendFactor)(value & 0xFFFF);
+            CurrentState.CurrentBlendDestAlphaFactor = (GcmBlendFactor)(value >> 16);
 
             Renderer.SetBlendDestFactors(CurrentState.CurrentBlendDestFactor, CurrentState.CurrentBlendDestAlphaFactor);
         }
@@ -1144,8 +1170,8 @@ namespace PS3Sharp.Cell.Rsx
         private void BlendEquation(ref RsxFifoCommand fifo)
         {
             uint value = fifo.ReadNextParameter();
-            RsxBlendEquation rgb = (RsxBlendEquation)(value & 0xFFFF);
-            RsxBlendEquation alpha = (RsxBlendEquation)(value >> 16);
+            GcmBlendEquation rgb = (GcmBlendEquation)(value & 0xFFFF);
+            GcmBlendEquation alpha = (GcmBlendEquation)(value >> 16);
 
             Renderer.SetBlendEquation(rgb, alpha);
         }
@@ -1167,7 +1193,7 @@ namespace PS3Sharp.Cell.Rsx
             uint offset = fifo.ReadNextParameter();
 
             CurrentState.Textures[location].Offset = offset;
-            //Console.WriteLine($"RSX NV40TCL_TEX_OFFSET: tex[{location}] offset = 0x{offset:X8}");
+            //Console.WriteLine($"Rsx NV40TCL_TEX_OFFSET: tex[{location}] offset = 0x{offset:X8}");
         }
 
         private void TexFormat(ref RsxFifoCommand fifo)
@@ -1214,7 +1240,7 @@ namespace PS3Sharp.Cell.Rsx
             uint value = fifo.ReadNextParameter();
             bool isEnabled = (value >> 31) == 1;
             CurrentState.Textures[location].IsEnabled = isEnabled;
-            // Console.WriteLine($"RSX NV40TCL_TEX_ENABLE {(isEnabled? "enabled" : "disabled")} tex: {location} address = 0x{CurrentState.TextureAttributes[location].Address:X8}");
+            // Console.WriteLine($"Rsx NV40TCL_TEX_ENABLE {(isEnabled? "enabled" : "disabled")} tex: {location} address = 0x{CurrentState.TextureAttributes[location].Address:X8}");
         }
 
 
@@ -1234,6 +1260,7 @@ namespace PS3Sharp.Cell.Rsx
 
         private void TexCacheCtl(ref RsxFifoCommand fifo)
         {
+            // TODO
             fifo.ClearFifo();
         }
 
@@ -1243,29 +1270,25 @@ namespace PS3Sharp.Cell.Rsx
             int location = (fifo.CurrentCommand - NvCommand.Nv40TclVtxfmt0) >> 2;
 
             uint format = fifo.ReadNextParameter();
-            RsxVertexFormat type = (RsxVertexFormat)(format & 0xF);
+            GcmVertexFormat type = (GcmVertexFormat)(format & 0xF);
             uint elements = (format >> 4) & 0xF;
             uint stride = (format >> 8) & 0xFF;
             uint frequency = (format >> 16) & 0xFFFFF;  // todo
-            bool isNormalized = type == RsxVertexFormat.NormalizedSigned16 || type == RsxVertexFormat.NormalizedUnsigned8;
+            bool isNormalized = type == GcmVertexFormat.NormalizedSigned16 || type == GcmVertexFormat.NormalizedUnsigned8;
 
             CurrentState.VertexBuffers[location].AttribType = type;
             CurrentState.VertexBuffers[location].IsNormalized = isNormalized;
             CurrentState.VertexBuffers[location].NumberOfElements = elements;
             CurrentState.VertexBuffers[location].Stride = stride;
             CurrentState.VertexBuffers[location].IsEnabled = elements > 0;
-
-            //Console.WriteLine($"RSX NV40TCL_VTXFMT type = {dtype} elements = {elements} stride = {stride} frequency = {frequency} isNormalized: {isNormalized} location = {location}");
         }
 
         private void VertexBufferAddress(ref RsxFifoCommand fifo)
-        {   //Vertex Buffer Address
+        {
             int location = (fifo.CurrentCommand - NvCommand.Nv40TclVtxbufAddress0) >> 2;
             uint offset = fifo.ReadNextParameter();
             uint isEA = offset >> 31;
-            CurrentState.VertexBuffers[location].BufferAddress = OffsetToAddress(offset & 0x7FFFFFFF, isEA);
-
-            //Console.WriteLine($"RSX NV40TCL_VTXBUF_ADDRESS location = {location} - offset = 0x{offset:X8} address = 0x{CurrentState.VertexAttributes[location].BufferAddress:X}");
+            CurrentState.VertexBuffers[location].BufferAddress = OffsetToAddress(offset & 0x7FFFFFFF, (GcmLocation)isEA);
         }
 
         private void VertexImmediate4F(ref RsxFifoCommand fifo)
@@ -1312,12 +1335,10 @@ namespace PS3Sharp.Cell.Rsx
             uint loc_type = fifo.ReadNextParameter();
 
             uint loc = loc_type & 0xF;
-            RsxIndexArrayType type = (RsxIndexArrayType)(loc_type >> 4);
+            GcmIndexArrayType type = (GcmIndexArrayType)(loc_type >> 4);
 
-            CurrentState.IndexArray.BufferAddress = OffsetToAddress(offset, loc);
+            CurrentState.IndexArray.BufferAddress = OffsetToAddress(offset, (GcmLocation)loc);
             CurrentState.IndexArray.Type = type;
-
-            //Console.WriteLine($"RSX NV40TCL_VB_INDEX_BATCH_OFFSET param_count = {command.MethodCount} offset = {offset:X} loc = {loc:X} type = {type:X} ");
         }
 
         private void BeginEnd(ref RsxFifoCommand fifo)
@@ -1326,7 +1347,7 @@ namespace PS3Sharp.Cell.Rsx
 
             uint mode = fifo.ReadNextParameter();
             CurrentState.Begin = mode != 0;
-            CurrentState.BeginMode = (RsxPrimitive)mode;
+            CurrentState.BeginMode = (GcmPrimitive)mode;
 
             if (!CurrentState.Begin)
             {
@@ -1336,15 +1357,11 @@ namespace PS3Sharp.Cell.Rsx
                     vertexBuffer.ImmediateData.Clear();
                 }
             }
-
-            //Console.WriteLine($"[RSX] TODO NV40TCL_BEGIN_END Begin = {CurrentState.Begin} Mode = {CurrentState.BeginMode}");
         }
 
         private void IndexBatchDraw(ref RsxFifoCommand fifo)
         {
-            // Draw indexed is mapped to GL DrawElements
             // Each param is a draw call
-
             CurrentState.IndexArray.Reset();
 
             while (!fifo.IsCompleted)
@@ -1367,14 +1384,11 @@ namespace PS3Sharp.Cell.Rsx
             // Draw
             Renderer.IndexBatchDraw(CurrentState.BeginMode, CurrentState.IndexArray.ElementCount, CurrentState.IndexArray.Type, indices);
             CurrentState.FrameDirty = true;
-
-            //Console.WriteLine($"RSX NV40TCL_VB_INDEX_BATCH_DRAW count = {indicesTotalCount}");
         }
 
         private void VertexBatchDraw(ref RsxFifoCommand fifo)
         {
-            //Console.WriteLine($"[RSX] Draw arrays command count = {count}");
-            RsxPrimitive mode = CurrentState.BeginMode;
+            GcmPrimitive mode = CurrentState.BeginMode;
 
             while (!fifo.IsCompleted)
             {

@@ -1,51 +1,21 @@
+using PS3Sharp.Cell.Ppu;
 using PS3Sharp.Common;
 using PS3Sharp.GuestMemory;
-using PS3Sharp.OS;
-using PS3Sharp.OS.Modules;
 using PS3Sharp.Renderers;
-using System.Collections.Concurrent;
-using System.Diagnostics;
-using System.Runtime.CompilerServices;
-using System.Runtime.InteropServices;
+using System.Buffers.Binary;
+using static PS3Sharp.Cell.Rsx.RsxConstants;
+using static PS3Sharp.OS.Modules.CellGcmSys;
 
 namespace PS3Sharp.Cell.Rsx
 {
     internal sealed partial class RealitySynthesizer : IEmulatorThread
     {
-        [StructLayout(LayoutKind.Sequential)]
-        internal struct CellGcmConfig : IPS3Struct
+        internal readonly struct RsxFrameBuffer
         {
-            internal BigEndian<uint> Local_Addr;    // Pointer to RSX local memory
-            internal BigEndian<uint> IO_Addr;
-            internal BigEndian<uint> Local_Size;    // Size of RSX memory
-            internal BigEndian<uint> IO_Size;
-            internal BigEndian<uint> MemFreq;
-            internal BigEndian<uint> CoreFreq;
-        }
-
-        [StructLayout(LayoutKind.Sequential)]
-        internal struct CellGcmCtxData : IPS3Struct
-        {
-            internal BigEndian<uint> Begin;       /* Start address of command buffer */
-            internal BigEndian<uint> End;         /* End address of command buffer */
-            internal BigEndian<uint> Current;     /* Current address of command buffer */
-            internal BigEndian<uint> Callback;    /* Callback function that is called when "current" reaches "end" */
-        }
-
-        [StructLayout(LayoutKind.Sequential)]
-        internal struct CellGcmCtrlRegister : IPS3Struct
-        {
-            internal BigEndian<uint> Put;        /* member for accessing the PUT register */
-            internal BigEndian<uint> Get;        /* member for accessing the GET register */
-            internal BigEndian<uint> Ref;		 /* member for accessing the REF register. Initial value is 0xFFFFFFFF */
-        }
-
-        internal sealed class RsxFrameBuffer
-        {
-            internal uint Address;
-            internal uint Pitch;
-            internal uint Width;
-            internal uint Height;
+            internal readonly uint Address { get; init; }
+            internal readonly uint Pitch { get; init; }
+            internal readonly uint Width { get; init; }
+            internal readonly uint Height { get; init; }
         }
 
         internal enum RsxThreadStates
@@ -56,66 +26,56 @@ namespace PS3Sharp.Cell.Rsx
         }
 
         // Constants
-        internal const uint GcmLocationRsx = 0;     // Memory buffer is located in RSX memory.
-        internal const uint GcmLocationCell = 1;    // Memory buffer is located in main memory.
-        internal const uint GcmLocationReport = 2;  // Memory buffer is located in report memory.
-        internal const uint VramSize = 249 * 1024 * 1024;
-        internal const uint LabelsSize = 0x10 * 256;
+        internal const uint VramSize = 249 * 1024 * 1024;   // 249MB
         internal const ulong FrameTimeUs = (ulong)(16.666 * 1000);
 
-        private Ppu.PpuThread? _RSX_PPU_Thread;            // For executing rsx callbacks that are ppu functions
+        private PpuThread? PpuCallbackThread;           // Thread for executing Rsx callbacks that are Ppu functions
         private readonly ThreadManager _threadManager;
         private readonly MemoryManager _memoryManager;
         private readonly EmulatorWindow _window;
-        private readonly CellGcmSys _cellGcmSys;
         private readonly VertexShaderGenerator _vertexShaderGenerator;
         private readonly FragmentShaderGenerator _fragmentShaderGenerator;
-        private readonly ConcurrentQueue<WorkItem> CommandQueue = new(); // External commands from PPU thread
         private readonly Stack<uint> _callStack = new();
+        private readonly RsxFrameBuffer[] _frameBuffers = new RsxFrameBuffer[255];
+        private GuestVoidPtr _vramPtr;
+
+        // Gcm
+        private GuestPtr<CellGcmConfig> _configPtr;
+        private GuestPtr<CellGcmCtxData> _ctxPtr;
+        private GuestPtr<CellGcmCtrl> _ctrlPtr;
+        private GuestPtr<BigEndian<ulong>> _labelsPtr;
+        internal CellGcmOffsetTable OffsetTable { get; set; }
+        internal ManualResetEventSlim CommandBufferCompletedEvent { get; } = new(false);
+
+        private ulong _flipStatus;
         private ulong _lastVblank;
 
-        private IEmulatorRenderer Renderer => _window.GLRenderer!;
+        private IEmulatorRenderer Renderer => _window.Renderer!;
         private bool ShouldExit => _threadManager.GlobalCancellationSource.IsCancellationRequested || LocalCancellationToken.IsCancellationRequested;
 
+        internal Lock RsxLock { get; } = new();
         internal CancellationTokenSource LocalCancellationToken { get; } = new();
         internal RsxState CurrentState { get; }
-        internal bool MemoryAllocated { get; private set; }
-        internal GuestPtr<CellGcmConfig> ConfigPtr { get; private set; }
-        internal GuestPtr<CellGcmCtxData> CtxPtr { get; private set; }
-        internal GuestPtr<CellGcmCtrlRegister> CtrlPtr { get; private set; }
-        internal GuestVoidPtr VRAMPtr { get; private set; }
-        internal GuestPtr<byte> LabelsPtr { get; private set; }
-        internal ulong LastFlipTime { get; private set; }
-        internal RsxFrameBuffer[] FrameBuffers { get; } = new RsxFrameBuffer[255];
-        internal RsxThreadStates RsxThreadState = RsxThreadStates.Stopped;
+        internal bool IsInitialized { get; private set; }
+
+        // Ppu event handlers
+        internal GuestVoidPtr VblankHandler { get; set; }
+        internal GuestVoidPtr FlipHandler { get; set; }
+        internal ulong LastFlipTime;
+
+        internal RsxThreadStates RsxThreadState { get; private set; } = RsxThreadStates.Stopped;
         internal Thread NativeThread { get; }
         internal int ExitCode { get; private set; }
 
-        internal RealitySynthesizer(ThreadManager threadManager, MemoryManager memoryManager, EmulatorWindow window, CellGcmSys cellGcmSys)
+        internal RealitySynthesizer(ThreadManager threadManager, MemoryManager memoryManager, EmulatorWindow window)
         {
             _threadManager = threadManager;
             _memoryManager = memoryManager;
             _window = window;
-            _cellGcmSys = cellGcmSys;
 
-            CurrentState = new RsxState(_memoryManager);
+            CurrentState = new RsxState(_memoryManager, this);
             _vertexShaderGenerator = new();
             _fragmentShaderGenerator = new(_memoryManager, this);
-
-            for (int i = 0; i < FrameBuffers.Length; i++)
-            {
-                FrameBuffers[i] = new RsxFrameBuffer();
-            }
-
-            for (int i = 0; i < CurrentState.VertexBuffers.Length; i++)
-            {
-                CurrentState.VertexBuffers[i] = new RsxVertexBuffer(_memoryManager);
-            }
-
-            for (int i = 0; i < CurrentState.Textures.Length; i++)
-            {
-                CurrentState.Textures[i] = new RsxTexture(this);
-            }
 
             // Create a native thread
             NativeThread = new Thread(RunRsx)
@@ -124,133 +84,94 @@ namespace PS3Sharp.Cell.Rsx
             };
         }
 
-        internal void CreateRSXPPUThread(ulong r2, Lv2SyscallDispatcher syscallDispatcher)
+        internal GuestVoidPtr InitializeRsx(PpuThread ppu, GuestPtr<CellGcmConfig> configPtr, GuestPtr<CellGcmCtrl> ctrlPtr, GuestPtr<CellGcmCtxData> ctxPtr, GuestPtr<BigEndian<ulong>> labelsPointer)
         {
-            if (_RSX_PPU_Thread == null)
+            if (IsInitialized)
             {
-                _RSX_PPU_Thread = _threadManager.CreatePPUThread("rsx_ppu_thread", 0, 0, 0, syscallDispatcher);
-                _RSX_PPU_Thread.WriteReg<ulong>(2, r2);
+                throw new Exception($"RSX is already initialized");
             }
-        }
 
-        internal void AllocateRSXMemory()
-        {
+            _configPtr = configPtr;
+            _ctrlPtr = ctrlPtr;
+            _ctxPtr = ctxPtr;
+            _labelsPtr = labelsPointer;
+
             // Allocate vram
-            MemoryManager.MemoryBlock vram = _memoryManager.Allocator.AllocateVirtualMemory(VramSize);
-            VRAMPtr = vram.VirtualAddress;
+            MemoryManager.MemoryBlock vram = _memoryManager.Allocator.AllocateVirtualAddress(MemoryConstants.RsxVideoMemStart, VramSize);
+            _vramPtr = vram.VirtualAddress;
 
-            // Allocate a page for structs + labels
-            MemoryManager.MemoryBlock page = _memoryManager.Allocator.AllocatePages(pageCount: 1);
-            ulong pageStart = page.VirtualAddress;
-            ulong pageEnd = page.End;
+            // Create callback ppu thread
+            ulong toc = ppu.ReadArg<ulong>(2);
+            PpuCallbackThread = _threadManager.CreatePPUThread("RsxPpuThread", 0, 0, 0, ppu.SyscallDispatcher);
+            PpuCallbackThread.WriteReg(2, toc);
 
-            ulong configSize = (ulong)Unsafe.SizeOf<CellGcmConfig>();
-            ulong ctrlSize = (ulong)Unsafe.SizeOf<CellGcmCtrlRegister>();
-            ulong ctxSize = (ulong)Unsafe.SizeOf<CellGcmCtxData>();
+            IsInitialized = true;
 
-            // Align the structs starting addresses to 16 byte
-            ulong alignment = 16;
-            ulong configStartAddress = pageStart;  // Page base is already page-aligned
-            ulong ctrlStartAddress = Utility.AlignPowerOfTwo(configStartAddress + configSize, alignment);
-            ulong ctxStartAddress = Utility.AlignPowerOfTwo(ctrlStartAddress + ctrlSize, alignment);
-            ulong labelsStartAddress = Utility.AlignPowerOfTwo(ctxStartAddress + ctxSize, alignment);
+            Console.WriteLine($"RSX Config at 0x{_configPtr:X8}");
+            Console.WriteLine($"RSX Ctr at 0x{_ctrlPtr:X8}");
+            Console.WriteLine($"RSX Ctx at 0x{_ctxPtr:X8}");
+            Console.WriteLine($"RSX Labels at 0x{_labelsPtr:X8}");
+            Console.WriteLine($"RSX Vram at 0x{_vramPtr:X8}");
 
-            Debug.Assert(labelsStartAddress + LabelsSize < pageEnd);
-
-            ConfigPtr = (uint)configStartAddress;
-            CtrlPtr = (uint)ctrlStartAddress;
-            CtxPtr = (uint)ctxStartAddress;
-            LabelsPtr = (uint)labelsStartAddress;
-
-            Console.WriteLine($"RSX Config at 0x{ConfigPtr:X8}");
-            Console.WriteLine($"RSX Ctr at 0x{CtrlPtr:X8}");
-            Console.WriteLine($"RSX Ctx at 0x{CtxPtr:X8}");
-            Console.WriteLine($"RSX Labels at 0x{LabelsPtr:X8}");
-
-            MemoryAllocated = true;
+            return _vramPtr;
         }
-
-        internal void EnqueueCommand(WorkItem command) => CommandQueue.Enqueue(command);
 
         internal uint AddressToOffset(uint address)
         {
-            CellGcmConfig config = _memoryManager.Read<CellGcmConfig>(ConfigPtr);
-
-            // Relative to VRAM
-            if (address >= VRAMPtr.Address && address < VRAMPtr.Address + VramSize)
+            // Relative to Vram
+            if (address >= _vramPtr.Address)
             { 
-                return address - VRAMPtr.Address;
+                return address - _vramPtr.Address;
             }
-            else
+
+            // Relative to mapped memory
+            return OffsetTable.EAToIO(_memoryManager, address);
+        }
+
+        internal uint OffsetToAddress(uint offset, GcmLocation location)
+        {
+            switch (location)
             {
-                // Relative to IO space
-                if (_cellGcmSys.IsEaOffsMapped(address))
-                { 
-                    return _cellGcmSys.EaToIo(address);
-                }
+                // Relative to Rsx VRAM
+                case GcmLocation.GcmLocationRsx:
+                    CellGcmConfig config = _memoryManager.Read<CellGcmConfig>(_configPtr);
+                    return offset + config.LocalAddress;
 
-                return address - (config.IO_Addr + 4096);
+                // Relative to mapped memory
+                case GcmLocation.GcmLocationCell:
+                    return OffsetTable.IOToEA(_memoryManager, offset);
+
+                case GcmLocation.GcmLocationReport: // TODO
+                default:
+                    throw new Exception($"TODO: Location = {location}");
             }
-        }
-
-        internal uint OffsetToAddress(uint offset, uint location)
-        {
-            uint address;
-            if (location == GcmLocationRsx)
-            {
-                // Relative to VRAM (Local_Addr)
-                CellGcmConfig config = _memoryManager.Read<CellGcmConfig>(ConfigPtr);
-                address = offset + config.Local_Addr;
-            }
-            else
-            {
-                uint ea_table = _cellGcmSys.OffsetTable.eaTableAddress;
-                uint io_page = offset >> 20;
-                uint ea_page = _memoryManager.Read<BigEndian<ushort>>(ea_table + (io_page * 2));
-                address = (ea_page << 20) | (offset & 0xfffff);
-            }
-
-            return address;
-        }
-
-        internal void UpdateGet(int value)
-        {
-            CellGcmCtrlRegister ctrl = _memoryManager.Read<CellGcmCtrlRegister>(CtrlPtr);
-            ctrl.Get += (uint)value;
-            _memoryManager.Write(CtrlPtr, ctrl);
-        }
-
-        internal void SetPut(uint value)
-        {
-            CellGcmCtrlRegister ctrl = _memoryManager.Read<CellGcmCtrlRegister>(CtrlPtr);
-            ctrl.Put = value;
-            _memoryManager.Write(CtrlPtr, ctrl);
-        }
-
-        internal void SetGet(uint value)
-        {
-            CellGcmCtrlRegister ctrl = _memoryManager.Read<CellGcmCtrlRegister>(CtrlPtr);
-            ctrl.Get = value;
-            _memoryManager.Write(CtrlPtr, ctrl);
         }
 
         internal void RsxThreadMain()
         {
-            CellGcmCtrlRegister ctrl = _memoryManager.Read<CellGcmCtrlRegister>(CtrlPtr);
-
-            if (ctrl.Put != ctrl.Get)
+            // This lock synchronizes with CellGcm code,
+            // but not arbitrary ppu memory writes, hence the volatile use
+            using (RsxLock.EnterScope())
             {
-                RunCommandBuffer();
+                unsafe
+                {
+                    // Note: we control and guarantee the alignment of this struct
+                    CellGcmCtrl* ctrl = _memoryManager.GetPtr(_ctrlPtr);
+
+                    // Big endian read
+                    uint put = Volatile.Read(ref DangerousPutBERef(ctrl));
+                    uint get = Volatile.Read(ref DangerousGetBERef(ctrl));
+
+                    if (put != get)
+                    {
+                        CommandBufferCompletedEvent.Reset();
+                        RunCommandBuffer(ctrl);
+                        CommandBufferCompletedEvent.Set();
+                    }
+                }
             }
 
-            //Run any pending commands
-            while (CommandQueue.TryDequeue(out WorkItem? command))
-            {
-                command.Work();
-                command.Done.Set(); //Signal incase the main thread is waiting
-            }
-
-            // vblank every 1000 µs, for some reason
+            // vblank every 1000 µs
             ulong current_us = Utility.ReadTime_Microseconds();
             if (current_us - _lastVblank >= 1000)
             {
@@ -260,58 +181,135 @@ namespace PS3Sharp.Cell.Rsx
                 // Also Process window events
                 _window.ProcessEvents();
             }
+
+            Thread.Yield();
         }
 
-        internal void RunCommandBuffer()
+        internal unsafe void RunCommandBuffer(CellGcmCtrl* ctrl)
+        {
+            // PUT is acquire-read: hopefully this ensures that
+            // the command-buffer reads below observe the PPU's
+            // stores that preceded its PUT store (x86-64 TSO provides the PPU-side order;
+            // this acquire provides the RSX-side).
+
+            // Ideally we would want PPU side to use Volatile.Write as well for these addresses
+            // but currently, we rely on the guest executing one of the sync instructions or a sleep syscall
+            // which are sync points that use Interlocked.MemoryBarrier()
+
+            unsafe
+            {
+                ref uint putBe = ref DangerousPutBERef(ctrl);
+                ref uint getBe = ref DangerousGetBERef(ctrl);
+                uint put = BinaryPrimitives.ReverseEndianness(Volatile.Read(ref putBe));
+                uint get = BinaryPrimitives.ReverseEndianness(Volatile.Read(ref getBe));
+
+                while (put != get)
+                {
+                    uint currentAddress = OffsetTable.IOToEA(_memoryManager, get);
+                    get += 4;
+
+                    RsxCommand command = new()
+                    {
+                        Raw = _memoryManager.Read<BigEndian<int>>(currentAddress)
+                    };
+
+                    if (command.IsFlowControl)
+                    {
+                        get = HandleFlowControl(command, get);
+                        continue;
+                    }
+
+                    uint parameterAddress = OffsetTable.IOToEA(_memoryManager, get);
+                    get += HandleInstruction(command, parameterAddress);
+
+                    // Release GET: publish this command's effects so the PPU can observe the new GET.
+                    Volatile.Write(ref getBe, BinaryPrimitives.ReverseEndianness(get));
+                }
+            }
+        }
+
+        internal uint HandleFlowControl(RsxCommand command, uint get)
         {
             unsafe
             {
-                // Note: we control and guarantee the alignment of this struct in AllocateRSXMemory
-                CellGcmCtrlRegister* ctrl = _memoryManager.GetPtr(CtrlPtr);
-
-                //Console.WriteLine($"[RSX] Current GET: [0x{ctrl->Get:X8}] Running until: [0x{ctrl->Put:X8}]");
-
-                while (ctrl->Get != ctrl->Put)
+                // Jump
+                if (command.Jump)
                 {
-                    uint currentAddress = _cellGcmSys.IoToEa(ctrl->Get);
-                    int instruction = _memoryManager.ReadRSXInstruction(currentAddress);
-                    RsxCommand CurrentCommand = new()
-                    {
-                        Raw = instruction
-                    };
-
-                    //Console.WriteLine($"[0x{currentAddress:X}] cmd: 0x{instruction:X} get: [0x{ctrl->Get:X}]");
-
-                    // Jump
-                    if (CurrentCommand.Jump)
-                    {
-                        ctrl->Get = (uint)(instruction & 0x1ffffffc);
-                        // Console.WriteLine($"[RSX] Jump to 0x{ctrl.Get:X}");
-                        continue;
-                    }
-
-                    // Call
-                    if (CurrentCommand.Call)
-                    {
-                        _callStack.Push(ctrl->Get);
-                        ctrl->Get = (uint)(instruction & 0x1ffffffc);
-                        // Console.WriteLine($"[RSX] Call to 0x{(instruction & 0x1ffffffc):X}");
-                        continue;
-                    }
-
-                    // Return
-                    if (CurrentCommand.Return)
-                    {
-                        ctrl->Get = _callStack.Pop() + 4;
-                        // Console.WriteLine($"[RSX] Return to 0x{(ctrl.Get):X}");
-                        continue;
-                    }
-
-                    ctrl->Get += 4;
-                    HandleInstruction(CurrentCommand, ref *ctrl);
+                    return command.JumpOffset;
                 }
 
-                 //Console.WriteLine($"RSX Done, PUT: [0x{ctrl->Put:X}]");
+                // Call
+                if (command.Call)
+                {
+                    _callStack.Push(get);
+                    return command.CallOffset;
+                }
+
+                // Return
+                if (command.Return)
+                {
+                    return _callStack.Pop();   
+                }
+
+                throw new InvalidOperationException($"No control flow flag was set");
+            }
+        }
+
+        internal bool RsxTryFlush(uint ctxAddress)
+        {
+            using (RsxLock.EnterScope())
+            {
+                unsafe
+                {
+                    CellGcmCtrl* ctrl = _memoryManager.GetPtr(_ctrlPtr);
+
+                    if (ctrl->Put != ctrl->Get)
+                    {
+                        ctrl->Put = AddressToOffset(ctxAddress);
+                        CommandBufferCompletedEvent.Reset();
+                        return true;
+                    }
+                }
+            }
+
+            // We return false if there is nothing to flush (Get == Put) to avoid a deadlock,
+            // However, I am not sure if this is supposed to happen to begin with ...
+            return false;
+        }
+
+        internal void SetFrameBuffer(int id, uint offset, uint pitch, uint width, uint height)
+        {
+            // TODO: Handle more than 2 framebuffers ...
+            if (id > 1)
+            {
+                throw new Exception($"[CellGcmSys] Set Display Buffer: {id}");
+            }
+
+            using (RsxLock.EnterScope())
+            {
+                _frameBuffers[id] = new()
+                {
+                    Address = _vramPtr.Address + offset,
+                    Pitch = pitch,
+                    Width = width,
+                    Height = height,
+                };
+            }
+        }
+
+        internal void SetFlipStatus(GcmFlipStatus status)
+        {
+            using (RsxLock.EnterScope())
+            {
+                _flipStatus = (ulong)status;
+            }
+        }
+
+        internal ulong GetFlipStatus()
+        {
+            using (RsxLock.EnterScope())
+            {
+                return _flipStatus;
             }
         }
 
@@ -351,6 +349,16 @@ namespace PS3Sharp.Cell.Rsx
         internal bool AddressIsSurface(uint address)
         {
             return Renderer.AddressIsSurface(address);
+        }
+
+        private unsafe ref uint DangerousPutBERef(CellGcmCtrl* ctrl)
+        {
+            return ref BigEndian<uint>.GetBERef(ref ctrl->Put);
+        }
+
+        private unsafe ref uint DangerousGetBERef(CellGcmCtrl* ctrl)
+        {
+            return ref BigEndian<uint>.GetBERef(ref ctrl->Get);
         }
 
         private void RunRsx()
