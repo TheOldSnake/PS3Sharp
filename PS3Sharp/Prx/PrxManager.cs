@@ -9,7 +9,6 @@ using PS3Sharp.OS.NId;
 using System.Runtime.CompilerServices;
 using System.Runtime.InteropServices;
 using System.Text;
-using static PS3Sharp.Cell.Ppu.PpuThread;
 using static PS3Sharp.Elf.PrxElfLoader;
 
 namespace PS3Sharp.Prx
@@ -77,7 +76,8 @@ namespace PS3Sharp.Prx
 
         // List of function that are forced to be HLE
         // TODO: Make it configurable
-        private readonly List<string> ForceHLE = [
+        private readonly List<string> ForceHLE =
+        [
             "sys_process_exit",
             "sys_initialize_tls",
 
@@ -111,7 +111,8 @@ namespace PS3Sharp.Prx
 
         // List of LLEd libraries file names
         // TODO: Make it configurable
-        private readonly List<string> PRXList = [
+        private readonly List<string> PRXList = 
+        [
             "liblv2",
             "libsync2",
             "libfiber",
