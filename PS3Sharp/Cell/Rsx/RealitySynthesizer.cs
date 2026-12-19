@@ -233,20 +233,20 @@ namespace PS3Sharp.Cell.Rsx
             unsafe
             {
                 // Jump
-                if (command.Jump)
+                if (command.IsJump)
                 {
                     return command.JumpOffset;
                 }
 
                 // Call
-                if (command.Call)
+                if (command.IsCall)
                 {
                     _callStack.Push(get);
                     return command.CallOffset;
                 }
 
                 // Return
-                if (command.Return)
+                if (command.IsReturn)
                 {
                     return _callStack.Pop();   
                 }
@@ -317,9 +317,9 @@ namespace PS3Sharp.Cell.Rsx
         {
             Console.WriteLine($"RSX Command = 0x{command.Raw:X8} - " +
                 $"NonIncrement = {command.NonIncrement} - " +
-                $"Jump = {command.Jump} - " +
-                $"Return = {command.Return} - " +
-                $"Call = {command.Call} - " +
+                $"Jump = {command.IsJump} - " +
+                $"Return = {command.IsReturn} - " +
+                $"Call = {command.IsReturn} - " +
                 $"MethodCount: 0x{command.MethodCount:X} - " +
                 $"MethodRegister = 0x{command.MethodRegister:X} - " +
                 $"MethodSubChannel = 0x{command.MethodSubChannel:X} - " +
