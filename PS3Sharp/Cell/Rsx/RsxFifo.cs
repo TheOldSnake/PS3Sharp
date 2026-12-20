@@ -1,5 +1,6 @@
 ﻿using PS3Sharp.Cell.Ppu.Interpreter;
 using PS3Sharp.Common;
+using System.Diagnostics;
 using System.Numerics;
 using System.Runtime.CompilerServices;
 using static PS3Sharp.Cell.Rsx.RsxConstants;
@@ -255,7 +256,7 @@ namespace PS3Sharp.Cell.Rsx
                         break;
 
                     case NvCommand.Nv308aPoint:
-                        Point_Position(ref fifo);
+                        PointPosition(ref fifo);
                         break;
 
                     case NvCommand.Nv308aSizeOut:
@@ -263,7 +264,7 @@ namespace PS3Sharp.Cell.Rsx
                         break;
 
                     case NvCommand.Nv308aColor:
-                        Point_Color(ref fifo);
+                        PointColor(ref fifo);
                         break;
 
                     case NvCommand.Nv40TclBlendEnable:
@@ -660,6 +661,7 @@ namespace PS3Sharp.Cell.Rsx
         private void SemaphoreAcquire(ref RsxFifoCommand fifo)
         {
             // TODO - how does it work?
+            fifo.ClearFifo();
         }
 
         private void SemaphoreRelease(ref RsxFifoCommand fifo)
@@ -972,20 +974,27 @@ namespace PS3Sharp.Cell.Rsx
         //-----------------------------------------------Shader stuff-------------------------------------------------
         private void VPUploadFromId(ref RsxFifoCommand fifo)
         {
-            uint loadIndex = fifo.ReadNextParameter() * 4; // Index of instruction to load at in the buffer
-            _vertexShaderGenerator.VertexShaderLoadIndex = loadIndex;
+            uint loadIndex = fifo.ReadNextParameter(); // Index of instruction to load at in the buffer
+            _vertexShaderGenerator.SetShaderLoadIndex(loadIndex);
         }
 
         private void VPStartFromId(ref RsxFifoCommand fifo)
         {
-            uint startIndex = fifo.ReadNextParameter() * 4; // Index of the first instruction in the program
-            _vertexShaderGenerator.VertexShaderShaderStart = startIndex;
+            uint startIndex = fifo.ReadNextParameter(); // Index of the first instruction in the program
+            _vertexShaderGenerator.SetShaderProgramStart(startIndex);
         }
 
         private void VPUploadInstructions(ref RsxFifoCommand fifo)
         {
             // Console.WriteLine($"Rsx NV40TCL_VP_UPLOAD_INST param_count = {param.Count}");
-            _vertexShaderGenerator.UploadInstructions(fifo);
+            while (!fifo.IsCompleted)
+            {
+                uint data0 = fifo.ReadNextParameter();
+                uint data1 = fifo.ReadNextParameter();
+                uint data2 = fifo.ReadNextParameter();
+                uint data3 = fifo.ReadNextParameter();
+                _vertexShaderGenerator.UploadInstruction(data0, data1, data2, data3);
+            }
         }
 
         private void VPAttributeEnable(ref RsxFifoCommand fifo)
@@ -1047,13 +1056,14 @@ namespace PS3Sharp.Cell.Rsx
             uint loc = (offset_loc & 3) - 1;
 
             uint address = OffsetToAddress(offset, (GcmLocation)loc);
-            _fragmentShaderGenerator.FragmentShaderStartAddress = address;
+            _fragmentShaderGenerator.SetFragmentProgramStart(address);
         }
 
         private void FPControl(ref RsxFifoCommand fifo)
         {
             // TODO
             uint fp_control = fifo.ReadNextParameter();
+            _fragmentShaderGenerator.InvalidateShader();
         }
 
         private void ClipPlaneEnable(ref RsxFifoCommand fifo)
@@ -1085,7 +1095,7 @@ namespace PS3Sharp.Cell.Rsx
             fifo.ClearFifo();
         }
 
-        private void Point_Position(ref RsxFifoCommand fifo)
+        private void PointPosition(ref RsxFifoCommand fifo)
         {
             // Sets the position for NV308A_COLOR
             // Still needs to be figured out
@@ -1100,32 +1110,26 @@ namespace PS3Sharp.Cell.Rsx
             fifo.ClearFifo();
         }
 
-        // Sends a fragment uniform at the positions set by NV308A_POINT
-        private void Point_Color(ref RsxFifoCommand fifo)
+        // Sends a fragment constant at the position set by NV308A_POINT
+        private void PointColor(ref RsxFifoCommand fifo)
         {
             // Still needs to be figured out
 
-            uint address = OffsetToAddress((CurrentState.PointX << 2) + CurrentState.DestOffset, 0);
-
-            Span<float> values = [0.0f, 0.0f, 0.0f, 0.0f];
-            int index = 0;
-
-            while (!fifo.IsCompleted)
+            if (fifo.ParameterCount != 4)
             {
-                if (index >= 4)
-                {
-                    throw new Exception("Point Color parameter >= 4");
-                }
-
-                // Reverse the swapF32_16 function
-                uint raw = fifo.ReadNextParameter();
-                raw = (raw >> 16) | (raw << 16);
-                values[index++] = Unsafe.BitCast<uint, float>(raw);
+                throw new NotImplementedException($"[Rsx] Nv308aColor: Unexpected number of parameters = {fifo.ParameterCount}");
             }
 
-            // Save the address and value to be uploaded later
-            Vector4 vector = new(values[0], values[1], values[2], values[3]);
-            CurrentState.AllUniforms[address] = vector;
+            uint address = OffsetToAddress((CurrentState.PointX << 2) + CurrentState.DestOffset, 0);
+
+            // Write the constant to memory
+            for (uint i = 0; i < 4; i++)
+            {
+                _memoryManager.Write<BigEndian<uint>>(address + (i * 4), fifo.ReadNextParameter());
+            }
+
+            // Invalidate the fragment program
+            _fragmentShaderGenerator.InvalidateShader();
         }
 
         private void BlendEnable(ref RsxFifoCommand fifo)
@@ -1261,6 +1265,7 @@ namespace PS3Sharp.Cell.Rsx
         private void TexCacheCtl(ref RsxFifoCommand fifo)
         {
             // TODO
+            _fragmentShaderGenerator.InvalidateShader();
             fifo.ClearFifo();
         }
 

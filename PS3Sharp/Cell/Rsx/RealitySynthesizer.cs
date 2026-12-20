@@ -1,4 +1,6 @@
 using PS3Sharp.Cell.Ppu;
+using PS3Sharp.Cell.Rsx.ShaderGenerators.FragmentShader;
+using PS3Sharp.Cell.Rsx.ShaderGenerators.VertexShader;
 using PS3Sharp.Common;
 using PS3Sharp.GuestMemory;
 using PS3Sharp.Renderers;
@@ -75,7 +77,7 @@ namespace PS3Sharp.Cell.Rsx
 
             CurrentState = new RsxState(_memoryManager, this);
             _vertexShaderGenerator = new();
-            _fragmentShaderGenerator = new(_memoryManager, this);
+            _fragmentShaderGenerator = new(_memoryManager);
 
             // Create a native thread
             NativeThread = new Thread(RunRsx)

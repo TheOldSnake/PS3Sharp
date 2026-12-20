@@ -1,3 +1,4 @@
+using PS3Sharp.Cell.Rsx.ShaderGenerators.VertexShader;
 using PS3Sharp.Common;
 using PS3Sharp.GuestMemory;
 using System.IO.Hashing;

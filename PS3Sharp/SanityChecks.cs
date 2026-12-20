@@ -1,13 +1,12 @@
 ﻿using PS3Sharp.Cell.Ppu;
 using PS3Sharp.Cell.Rsx;
+using PS3Sharp.Cell.Rsx.ShaderGenerators.FragmentShader;
+using PS3Sharp.Cell.Rsx.ShaderGenerators.VertexShader;
 using PS3Sharp.Cell.Spu;
 using PS3Sharp.Common;
-using System;
-using System.Collections.Generic;
-using System.Text;
 using static PS3Sharp.Cell.Ppu.PpuThread;
-using static PS3Sharp.Cell.Rsx.FragmentShaderGenerator;
-using static PS3Sharp.Cell.Rsx.VertexShaderGenerator;
+using static PS3Sharp.Cell.Rsx.ShaderGenerators.FragmentShader.FragmentShaderGenerator;
+using static PS3Sharp.Cell.Rsx.ShaderGenerators.VertexShader.VertexShaderGenerator;
 
 namespace PS3Sharp
 {

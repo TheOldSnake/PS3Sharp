@@ -36,7 +36,6 @@ namespace PS3Sharp.Cell.Rsx
         internal float[] Constants { get; } = new float[468 * 4]; // 468 of vec4
         internal bool ConstantsDirty { get; set; }
         internal bool ShaderProgramHasChanged { get; set; }
-        internal Dictionary<uint, Vector4> AllUniforms { get; } = [];   // Dictionary of all uniforms and their values
 
         internal Vector2 SurfaceClip { get; set; }
         internal bool SurfaceClipDirty { get; set; }

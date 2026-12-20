@@ -76,26 +76,12 @@ namespace PS3Sharp.Renderers.GLBackend
 
         public bool SetVertexConstants(ReadOnlySpan<float> values)
         {
-            int c_location = GL.GetUniformLocation(_state.CurrentProgramHandle, $"c[0]");
+            int bufferLocation = GL.GetUniformLocation(_state.CurrentProgramHandle, $"c[0]");
             const int count = 468;
 
-            if (c_location != -1)
+            if (bufferLocation != -1)
             {
-                GL.Uniform4(c_location, count, ref MemoryMarshal.GetReference(values));
-                return true;
-            }
-
-            return false;
-        }
-
-        public bool SetFragmentConstant(uint address, Vector4 value)
-        {
-            string name = $"u_{address:x}";
-            int location = GL.GetUniformLocation(_state.CurrentProgramHandle, name);
-
-            if (location != -1)
-            {
-                GL.Uniform4(location, value.X, value.Y, value.Z, value.W);
+                GL.Uniform4(bufferLocation, count, ref MemoryMarshal.GetReference(values));
                 return true;
             }
 

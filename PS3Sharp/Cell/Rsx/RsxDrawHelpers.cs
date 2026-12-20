@@ -26,7 +26,6 @@ namespace PS3Sharp.Cell.Rsx
 
             //SetViewportTransforms(); // todo
 
-            SetFragmentConstants();
             SetTextures();
         }
 
@@ -40,18 +39,17 @@ namespace PS3Sharp.Cell.Rsx
 
             //SetViewportTransforms(); // todo
 
-            SetFragmentConstants();
             SetTextures();
         }
 
         internal void SetupShaders()
         {
             // Calculate checksums 
-            ulong vertexChecksum = _vertexShaderGenerator.CalculateChecksum();
-            ulong fragmentChecksum = _fragmentShaderGenerator.CalculateChecksum();
+            ulong vertexChecksum = _vertexShaderGenerator.ProgramHash;
+            ulong fragmentHash = _fragmentShaderGenerator.ProgramHash;
 
             // Try to switch to this program
-            ResourceBindResult result = Renderer.TryUseProgram(vertexChecksum, fragmentChecksum);
+            ResourceBindResult result = Renderer.TryUseProgram(vertexChecksum, fragmentHash);
 
             // Update state
             CurrentState.ShaderProgramHasChanged = result != ResourceBindResult.AlreadyBound;
@@ -64,7 +62,7 @@ namespace PS3Sharp.Cell.Rsx
 
             // Program not found
             // Query the status of both shaders
-            (bool isVertexShaderCompiled, bool isFragmentShaderCompiled) = Renderer.AreShadersCompiled(vertexChecksum, fragmentChecksum);
+            (bool isVertexShaderCompiled, bool isFragmentShaderCompiled) = Renderer.AreShadersCompiled(vertexChecksum, fragmentHash);
 
             if (!isVertexShaderCompiled)
             {
@@ -75,10 +73,10 @@ namespace PS3Sharp.Cell.Rsx
             if (!isFragmentShaderCompiled)
             {
                 string fragmentSource = _fragmentShaderGenerator.GenerateFragmentShader();
-                Renderer.CreateFragmentProgram(fragmentChecksum, fragmentSource);
+                Renderer.CreateFragmentProgram(fragmentHash, fragmentSource);
             }
 
-            Renderer.CreateProgram(vertexChecksum, fragmentChecksum, useProgram: true);
+            Renderer.CreateProgram(vertexChecksum, fragmentHash, useProgram: true);
         }
 
         internal void SetVertexConstants()
@@ -87,22 +85,6 @@ namespace PS3Sharp.Cell.Rsx
             {
                 Renderer.SetVertexConstants(CurrentState.Constants);
                 CurrentState.ConstantsDirty = false;
-            }
-        }
-
-        internal void SetFragmentConstants()
-        {
-            // Uniforms/Constants needs to be uploaded again if new shaders use them,
-            // we cannot assume that the game will always re upload them via NV308A_COLOR
-
-            foreach (KeyValuePair<uint, Vector4> uniform in CurrentState.AllUniforms)
-            {
-                uint address = uniform.Key;
-                if (_fragmentShaderGenerator.IsUniformInUse(address))
-                {
-                    Vector4 value = uniform.Value;
-                    Renderer.SetFragmentConstant(address, value);
-                }
             }
         }
 

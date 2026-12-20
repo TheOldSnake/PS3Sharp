@@ -36,8 +36,6 @@ namespace PS3Sharp.Renderers
 
         internal bool SetVertexConstants(ReadOnlySpan<float> values);
 
-        internal bool SetFragmentConstant(uint address, Vector4 value);
-
         internal void ClearColorBuffer();
 
         internal void ClearDepthBuffer();
