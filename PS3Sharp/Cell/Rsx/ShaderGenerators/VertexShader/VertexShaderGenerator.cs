@@ -291,7 +291,7 @@ namespace PS3Sharp.Cell.Rsx.ShaderGenerators.VertexShader
 
             switch (src.Type)
             {
-                // Temorary register
+                // Temporary register
                 case 1:
                     AppendTempSrcName(destination, in src);
                     break;
