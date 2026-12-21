@@ -139,6 +139,13 @@ namespace PS3Sharp.Renderers.GLBackend
 
         public void SetVertexBufferEnabled(int index, bool enabled)
         {
+            if (_state.CurrentVertexBuffersStatus[index] == enabled)
+            {
+                return;
+            }
+
+            _state.CurrentVertexBuffersStatus[index] = enabled;
+
             if (enabled)
             {
                 GL.EnableVertexAttribArray(index);
