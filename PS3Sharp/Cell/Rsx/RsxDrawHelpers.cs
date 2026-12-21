@@ -44,12 +44,11 @@ namespace PS3Sharp.Cell.Rsx
 
         internal void SetupShaders()
         {
-            // Calculate checksums 
-            ulong vertexChecksum = _vertexShaderGenerator.ProgramHash;
+            ulong vertexHash = _vertexShaderGenerator.ProgramHash;
             ulong fragmentHash = _fragmentShaderGenerator.ProgramHash;
 
             // Try to switch to this program
-            ResourceBindResult result = Renderer.TryUseProgram(vertexChecksum, fragmentHash);
+            ResourceBindResult result = Renderer.TryUseProgram(vertexHash, fragmentHash);
 
             // Update state
             CurrentState.ShaderProgramHasChanged = result != ResourceBindResult.AlreadyBound;
@@ -61,13 +60,13 @@ namespace PS3Sharp.Cell.Rsx
             }
 
             // Program not found
-            // Query the status of both shaders
-            (bool isVertexShaderCompiled, bool isFragmentShaderCompiled) = Renderer.AreShadersCompiled(vertexChecksum, fragmentHash);
+            // Query the status of both shaders, and create the missing shaders
+            (bool isVertexShaderCompiled, bool isFragmentShaderCompiled) = Renderer.AreShadersCompiled(vertexHash, fragmentHash);
 
             if (!isVertexShaderCompiled)
             {
                 string vertexSource = _vertexShaderGenerator.GenerateVertexShader();
-                Renderer.CreateVertexProgram(vertexChecksum, vertexSource);
+                Renderer.CreateVertexProgram(vertexHash, vertexSource);
             }
 
             if (!isFragmentShaderCompiled)
@@ -76,7 +75,7 @@ namespace PS3Sharp.Cell.Rsx
                 Renderer.CreateFragmentProgram(fragmentHash, fragmentSource);
             }
 
-            Renderer.CreateProgram(vertexChecksum, fragmentHash, useProgram: true);
+            Renderer.CreateProgram(vertexHash, fragmentHash, useProgram: true);
         }
 
         internal void SetVertexConstants()
