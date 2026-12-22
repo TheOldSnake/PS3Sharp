@@ -1,5 +1,6 @@
 ﻿using PS3Sharp.Common;
 using PS3Sharp.HostMemory;
+using System.Diagnostics.Eventing.Reader;
 using static PS3Sharp.GuestMemory.MemoryConstants;
 using static PS3Sharp.GuestMemory.MemoryManager;
 
@@ -19,6 +20,8 @@ namespace PS3Sharp.GuestMemory
         // Next allocation addresses
         private uint _nextHeapAllocationAddress = UserHeapStart;
         private uint _nextStackAllocationAddress = StackRegionStart;
+        private uint _nextTlsAllocationAddress = TlsMemoryStart;
+        private uint _nextPrxAllocationAddress = PrxMemoryStart;
 
         // Next ID/Handle 
         private uint _nextHandle = 0x100;
@@ -44,29 +47,30 @@ namespace PS3Sharp.GuestMemory
             }
         }
 
-        internal MemoryBlock AllocateStackSpace(uint size)
-        {
-            using (_memoryLock.EnterScope())
-            {
-                _nextStackAllocationAddress = (uint)Utility.AlignPowerOfTwo(_nextStackAllocationAddress, DefaultAlignment);
-                MemoryBlock block = AllocateVirtualAddress(_nextStackAllocationAddress, size);
-                _nextStackAllocationAddress += size;
-                return block;
-            }
-        }
+        internal MemoryBlock AllocateStackSMemory(uint size) => Allocate(ref _nextStackAllocationAddress, size, DefaultAlignment);
+
+        internal MemoryBlock AllocateHeapMemory(uint size, uint alignment = DefaultAlignment) => Allocate(ref _nextHeapAllocationAddress, size, alignment);
+
+        internal MemoryBlock AllocateTlsMemory(uint size, uint alignment = DefaultAlignment) => Allocate(ref _nextTlsAllocationAddress, size, alignment);
+
+        internal MemoryBlock AllocatePrxMemory(uint size, uint alignment = DefaultAlignment) => Allocate(ref _nextPrxAllocationAddress, size, alignment);
+
+        internal MemoryBlock AllocatePages(int pageCount) => AllocateHeapMemory(VirtualPageSize * (uint)pageCount);
+
+        internal uint ReserveHeapMemory(uint size, uint alignment = DefaultAlignment) => Reserve(ref _nextHeapAllocationAddress, size, alignment);
 
         internal MemoryBlock AllocateVirtualAddress(uint virtualAddress, uint size)
         {
+            // Allocates and commits an explicit address range
             using (_memoryLock.EnterScope())
             {
-                if (TryGetBlockByAddress(virtualAddress, out _))
-                {
-                    throw new Exception($"attempt to allocate an already allocated address");
-                }
+                // Ensure we don't overlap existing allocations
+                ThrowIfOverlap(_nextTlsAllocationAddress, size);
+
+                uint handle = CreateHandle();
 
                 // Note: Always call CommitMemory because committing an already committed page is safe;
                 // Windows simply leaves it committed.
-                uint handle = CreateHandle();
                 void* memory = CommitMemory(virtualAddress, size);
                 MemoryBlock block = new(handle, virtualAddress, size, memory);
 
@@ -78,49 +82,45 @@ namespace PS3Sharp.GuestMemory
             }
         }
 
-        internal MemoryBlock AllocateVirtualMemory(uint size, uint alignment = DefaultAlignment)
+        private MemoryBlock Allocate(ref uint allocationAddress, uint size, uint alignment)
         {
             using (_memoryLock.EnterScope())
             {
-                // If the next address to be allocated falls into an already allocated space then skip it
-                while (TryGetBlockByAddress(_nextHeapAllocationAddress, out MemoryBlock usedBlock))
-                {
-                    _nextHeapAllocationAddress += usedBlock.Size;
-                }
-
                 // Align the address
                 if (alignment > 0)
                 {
-                    _nextHeapAllocationAddress = Utility.Align(_nextHeapAllocationAddress, alignment);
+                    allocationAddress = Utility.Align(allocationAddress, alignment);
                 }
 
                 // Allocate memory
-                MemoryBlock block = AllocateVirtualAddress(_nextHeapAllocationAddress, size);
+                MemoryBlock block = AllocateVirtualAddress(allocationAddress, size);
 
                 // Advance the next allocation address
-                _nextHeapAllocationAddress += size;
+                allocationAddress += size;
 
                 return block;
             }
         }
 
-        internal MemoryBlock AllocatePrxMemory(uint size, uint alignment = DefaultAlignment)
-        {
-            // TODO: Allocate Prx memory in a differnt region
-            return AllocateVirtualMemory(size, alignment);
-        }
-
-        internal MemoryBlock AllocatePages(int pageCount)
-        {
-            return AllocateVirtualMemory(VirtualPageSize * (uint)pageCount);
-        }
-
-        internal MemoryBlock AllocatePhysicalMemory(uint size)
+        private uint Reserve(ref uint allocationAddress, uint size, uint alignment)
         {
             using (_memoryLock.EnterScope())
             {
-                // Just allocate a virtual address -- we can find it by handle and remap it when requested
-                return AllocateVirtualMemory(size);
+                // Align the address
+                if (alignment > 0)
+                {
+                    allocationAddress = Utility.Align(allocationAddress, alignment);
+                }
+
+                uint reserved = allocationAddress;
+
+                // Ensure we don't overlap existing allocations
+                ThrowIfOverlap(reserved, size);
+
+                // Advance the next allocation address - do not back it up with actual storage
+                allocationAddress += size;
+
+                return reserved;
             }
         }
 
@@ -189,7 +189,11 @@ namespace PS3Sharp.GuestMemory
                 if (TryGetBlockByHandle(handle, out MemoryBlock block))
                 {
                     RemoveAllocationBlock(ref block);
-                    FreeVirtualMemory(block.VirtualAddress, block.Size);
+
+                    if (block.NativeAddress != null)
+                    {
+                        FreeVirtualMemory(block.VirtualAddress, block.Size);
+                    }
 
                     Console.WriteLine($"Freed: {block.VirtualAddress:X8}");
                 }
@@ -200,7 +204,7 @@ namespace PS3Sharp.GuestMemory
             }
         }
 
-        internal uint FindAllocatableAddress(uint targetAddress, uint size)
+        internal uint GetAllocatableAddressAt(uint targetAddress, uint size, bool advance)
         {
             using (_memoryLock.EnterScope())
             {
@@ -218,6 +222,12 @@ namespace PS3Sharp.GuestMemory
                     {
                         currentAddress = _allocations[i].End;
                     }
+                }
+
+                // Advance the heap next address if we reached it
+                if (advance && currentAddress + size >= _nextHeapAllocationAddress)
+                {
+                    _nextHeapAllocationAddress = currentAddress + size;
                 }
 
                 return currentAddress;
@@ -259,49 +269,6 @@ namespace PS3Sharp.GuestMemory
                 memoryBlock = default;
                 return false;
             }
-        }
-
-        internal uint RemapByHandle(uint handle, uint destinationStart)
-        {
-            using (_memoryLock.EnterScope())
-            {
-                if (TryGetBlockByHandle(handle, out MemoryBlock oldBlock))
-                {
-                    MemoryBlock remapped = RemapBlock(ref oldBlock, destinationStart);
-                    return remapped.VirtualAddress;
-                }
-                else
-                {
-                    throw new InvalidOperationException($"Attempt to remap a block that does not exist");
-                }
-            }
-        }
-
-        internal uint RemapByVirtualAddress(uint virtualAddress, uint destinationStart)
-        {
-            using (_memoryLock.EnterScope())
-            {
-                if (TryGetBlockByAddress(virtualAddress, out MemoryBlock oldBlock))
-                {
-                    MemoryBlock remapped = RemapBlock(ref oldBlock, destinationStart);
-                    return remapped.VirtualAddress;
-                }
-                else
-                {
-                    throw new InvalidOperationException($"Attempt to remap a block that does not exist");
-                }
-            }
-        }
-
-        private MemoryBlock RemapBlock(ref MemoryBlock oldBlock, uint destinationStart)
-        {
-            RemoveAllocationBlock(ref oldBlock);
-
-            uint newAddress = FindAllocatableAddress(destinationStart, oldBlock.Size);
-            MemoryBlock newBlock = new(oldBlock.Handle, newAddress, oldBlock.Size, oldBlock.NativeAddress);
-
-            AddAllocationBlock(ref newBlock);
-            return newBlock;
         }
 
         private void FreeVirtualMemory(uint virtualAddress, uint size)
@@ -379,6 +346,24 @@ namespace PS3Sharp.GuestMemory
                 }
 
                 return true;
+            }
+        }
+
+        private void ThrowIfOverlap(uint virtualAddress, uint size)
+        {
+            // Throw an exception if an overlap is detected
+            uint addressEnd = virtualAddress + size;
+            using (_memoryLock.EnterScope())
+            {
+                foreach (MemoryBlock block in _allocations)
+                {
+                    bool noOverlap = addressEnd <= block.VirtualAddress || virtualAddress >= block.End;
+
+                    if (!noOverlap)
+                    {
+                        throw new InvalidOperationException($"Allocation (0x{virtualAddress:X8}, 0x{size:X}) overlaps with block 0x{block.VirtualAddress:X8}");
+                    }
+                }
             }
         }
 

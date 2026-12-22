@@ -113,9 +113,12 @@ namespace PS3Sharp.OS
             SysVmMemoryMap = 0x12C,
 
             // memory / mapper
+            SysMMapperFreeSharedMemory = 0x149,
             SysMMapperAllocateAddress = 0x14A,
             SysMMapperFreeAddress = 0x14B,
-            SysMMapperAllocateMemory = 0x14C,
+            SysMMapperAllocateSharedMemory = 0x14C,
+            SysMMapperMapSharedMemory = 0x14E,
+            SysMMapperUnmapSharedMemory = 0x14F,
             SysMMapperSearchAndMap = 0x151,
             SysMemoryAllocate = 0x15C,
             SysMemoryFree = 0x15D,

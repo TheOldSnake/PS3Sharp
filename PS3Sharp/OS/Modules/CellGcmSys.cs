@@ -172,7 +172,7 @@ namespace PS3Sharp.OS.Modules
         internal GuestVoidPtr CreateGcmCallback()
         {
             uint size = (uint)(CallbackCode.Length * sizeof(uint));
-            MemoryManager.MemoryBlock callback = _memoryManager.Allocator.AllocateVirtualMemory(size);
+            MemoryManager.MemoryBlock callback = _memoryManager.Allocator.AllocateHeapMemory(size);
             uint codeAddress = callback.VirtualAddress;
 
             // Write the code address in the first word, the ppu code loads this word and jumps to its value
@@ -490,18 +490,18 @@ namespace PS3Sharp.OS.Modules
             // Allocate Gcm types
 
             // Allocate config and context
-            _gcmConfigPtr = _memoryManager.Allocator.AllocateVirtualMemory(_configSize, alignment: 16).VirtualAddress;
-            _gcmCtxPtr = _memoryManager.Allocator.AllocateVirtualMemory(_ctxSize, alignment: 16).VirtualAddress;
+            _gcmConfigPtr = _memoryManager.Allocator.AllocateHeapMemory(_configSize, alignment: 16).VirtualAddress;
+            _gcmCtxPtr = _memoryManager.Allocator.AllocateHeapMemory(_ctxSize, alignment: 16).VirtualAddress;
 
             // Allocate ctrl and labels
-            _gcmCtrlPtr = _memoryManager.Allocator.AllocateVirtualMemory(_ctrlSize, alignment: 16).VirtualAddress;
-            _labelsPtr = _memoryManager.Allocator.AllocateVirtualMemory(LabelsSize, alignment: 16).VirtualAddress;
+            _gcmCtrlPtr = _memoryManager.Allocator.AllocateHeapMemory(_ctrlSize, alignment: 16).VirtualAddress;
+            _labelsPtr = _memoryManager.Allocator.AllocateHeapMemory(LabelsSize, alignment: 16).VirtualAddress;
         }
 
         private void InitOffsetTable(in CellGcmConfig config)
         {
             // Allocate table memory
-            MemoryManager.MemoryBlock block = _memoryManager.Allocator.AllocateVirtualMemory(CellGcmOffsetTable.TableByteSize);
+            MemoryManager.MemoryBlock block = _memoryManager.Allocator.AllocateHeapMemory(CellGcmOffsetTable.TableByteSize);
             _memoryManager.ClearVirtualMemory(block.VirtualAddress, (int)block.Size, 0xFF); // The table is initialized to all 0xFF
 
             _offsetTable = new()

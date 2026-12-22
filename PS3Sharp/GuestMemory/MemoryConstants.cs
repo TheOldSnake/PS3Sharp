@@ -29,8 +29,10 @@ namespace PS3Sharp.GuestMemory
         internal const uint VirtualPageMask = VirtualPageSize - 1;
         internal const uint DefaultAlignment = 16;
 
+        // I kind of yolo-ed these addresses
         internal const uint UserHeapStart = 0x30000000;
-        internal const uint PrxMemoryStart = 0x10000000;
+        internal const uint TlsMemoryStart = 0x80000000;
+        internal const uint PrxMemoryStart = 0xA0000000;
 
         internal static uint NativePageSize = HostVirtualMemory.HostPageSize;
         internal static int NativePageBits = BitOperations.Log2(NativePageSize);

@@ -5,7 +5,6 @@ using PS3Sharp.FileSystem;
 using PS3Sharp.GuestMemory;
 using PS3Sharp.OS.Modules;
 using PS3Sharp.OS.Syscall;
-using PS3Sharp.Syscall;
 using System.Collections.Immutable;
 using static PS3Sharp.Cell.Arguments;
 using static PS3Sharp.Cell.ErrorCode;

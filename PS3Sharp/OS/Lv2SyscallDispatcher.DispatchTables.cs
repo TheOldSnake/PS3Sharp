@@ -43,9 +43,12 @@ namespace PS3Sharp.OS
                 [SyscallId.SysMemoryFree] = SysMemoryHandler.SysMemoryFree,
                 [SyscallId.SysMemoryGetUserMemorySize] = SysMemoryHandler.SysMemoryGetUserMemorySize,
 
+                [SyscallId.SysMMapperFreeSharedMemory] = SysMMapperHandler.SysMMapperFreeSharedMemory,
                 [SyscallId.SysMMapperAllocateAddress] = SysMMapperHandler.SysMMapperAllocateAddress,
                 [SyscallId.SysMMapperFreeAddress] = SysMMapperHandler.SysMMapperFreeAddress,
-                [SyscallId.SysMMapperAllocateMemory] = SysMMapperHandler.SysMMapperAllocateMemory,
+                [SyscallId.SysMMapperAllocateSharedMemory] = SysMMapperHandler.SysMMapperAllocateSharedMemory,
+                [SyscallId.SysMMapperMapSharedMemory] = SysMMapperHandler.SysMMapperMapSharedMemory,
+                [SyscallId.SysMMapperUnmapSharedMemory] = SysMMapperHandler.SysMMapperUnmapSharedMemory,
                 [SyscallId.SysMMapperSearchAndMap] = SysMMapperHandler.SysMMapperSearchAndMap,
 
                 [SyscallId.SysMutexCreate] = SysMutexHandler.SysMutexCreate,
@@ -129,9 +132,6 @@ namespace PS3Sharp.OS
                 // SysPrxForUser
                 [NIdManager.GetNID("sys_process_exit")] = SysPrxForUserHandler.SysProcessExit,
                 [NIdManager.GetNID("sys_initialize_tls")] = SysPrxForUserHandler.SysInitializeTLS,
-                [NIdManager.GetNID("sys_mmapper_allocate_memory")] = SysPrxForUserHandler.SysMmapperAllocateMemory,
-                [NIdManager.GetNID("sys_mmapper_free_memory")] = SysPrxForUserHandler.SysMmapperFreeMemory,
-                [NIdManager.GetNID("sys_mmapper_unmap_memory")] = SysPrxForUserHandler.SysMmapperUnmapMemory,
                 [NIdManager.GetNID("sys_spinlock_initialize")] = SysPrxForUserHandler.SysSpinlockInitialize,
                 [NIdManager.GetNID("sys_spinlock_lock")] = SysPrxForUserHandler.SysSpinlockLock,
                 [NIdManager.GetNID("sys_spinlock_unlock")] = SysPrxForUserHandler.SysSpinlockUnlock,

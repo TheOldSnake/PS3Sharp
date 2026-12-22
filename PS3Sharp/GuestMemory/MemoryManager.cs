@@ -187,7 +187,7 @@ namespace PS3Sharp.GuestMemory
                 ArgumentNullException.ThrowIfNull(_tlsData, $"Tls data is null");
 
                 // Copy tls image to a newly allocated area per thread
-                MemoryBlock threadTls = Allocator.AllocateVirtualMemory((uint)(_tlsData.Length + 0x30));
+                MemoryBlock threadTls = Allocator.AllocateTlsMemory((uint)(_tlsData.Length + 0x30));
                 CopyBufferToVirtualMemory(_tlsData, threadTls.VirtualAddress + 0x30);
 
                 return threadTls;

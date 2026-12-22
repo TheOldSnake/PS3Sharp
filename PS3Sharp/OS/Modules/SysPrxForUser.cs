@@ -79,52 +79,6 @@ namespace PS3Sharp.OS.Modules
             return CellOk;
         }
 
-        internal ulong SysMmapperAllocateMemory(PpuThread ppu)
-        {
-            //Allocates physical memory, and returns a handle
-
-            ulong size = ppu.ReadArg<ulong>(Arg0);
-            ulong flags = ppu.ReadArg<ulong>(Arg1);
-            GuestVoidPtr addressPtr = ppu.ReadArg<GuestVoidPtr>(Arg2);
-
-            if (size > 0)
-            {
-                MemoryBlock block = _memoryManager.Allocator.AllocatePhysicalMemory((uint)size);
-
-                //Write the handle at the alloc_addr*
-                _memoryManager.Write<BigEndian<uint>>(addressPtr.Address, (uint)block.Handle);
-                Console.WriteLine($"[SysPrxForUser] sys_mmapper_allocate_memory handle = {block.Handle}");
-            }
-            else
-            {
-                Console.WriteLine($"[SysPrxForUser] sys_mmapper_allocate_memory size == 0");
-            }
-
-            return CellOk;
-        }
-
-        internal ulong SysMmapperFreeMemory(PpuThread ppu)
-        {
-            //Fress memory by handle
-            uint handle = ppu.ReadArg<uint>(Arg0);
-
-            //Not sure if handle 0 is NULL?
-            if (handle > 0)
-            {
-                _memoryManager.Allocator.FreeByHandle(handle);
-            }
-
-            Console.WriteLine($"[SysPrxForUser] sys_mmapper_free_memory handle = {handle}");
-            return CellOk;
-        }
-
-        internal ulong SysMmapperUnmapMemory(PpuThread ppu)
-        {
-            //TODO
-            Console.WriteLine($"[SysPrxForUser] sys_mmapper_unmap_memory");
-            return CellOk;
-        }
-
         internal ulong _Sys_Process_atexitspawn(PpuThread ppu)
         {
             //TODO
