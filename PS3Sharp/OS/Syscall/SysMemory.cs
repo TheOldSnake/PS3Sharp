@@ -10,13 +10,18 @@ namespace PS3Sharp.OS.Syscall
 {
     internal sealed class SysMemory
     {
-
         [StructLayout(LayoutKind.Sequential)]
         internal struct SysMemoryInfo : IPS3Struct
         {
             internal BigEndian<uint> TotalUserMemory;
             internal BigEndian<uint> AvailableUserMemory;
         }
+
+        // Flags
+        private const ulong SysMemoryPageSize4k = 0x100;
+        private const ulong SysMemoryPageSize64k = 0x200;
+        private const ulong SysMemoryPageSize1m = 0x400;
+        private const ulong SysMemoryPageSizeMask = 0xF00;
 
         private readonly MemoryManager _memoryManager;
 
@@ -27,29 +32,26 @@ namespace PS3Sharp.OS.Syscall
 
         internal ulong SysMemoryAllocate(PpuThread ppu)
         {
-            //int sys_memory_allocate(size_t size, uint64_t flags, sys_addr_t * alloc_addr); 
-
-            uint size = ppu.ReadArg<uint>(Arg0);
+            ulong size = ppu.ReadArg<ulong>(Arg0);
             ulong flags = ppu.ReadArg<ulong>(Arg1);
-            GuestVoidPtr alloc_addr = ppu.ReadArg<GuestVoidPtr>(Arg2);
+            GuestVoidPtr addressPtr = ppu.ReadArg<GuestVoidPtr>(Arg2);
 
-            uint alignment = (uint)(flags == 0x400 ? 1 * 1024 * 1024 : 64 * 1024);
+            uint alignment = (uint)GetAlignment(flags);
 
-            Console.WriteLine($"[SysMemory] sys_memory_allocate: size = {size:X16}, flags = {flags:X16}, alloc_addr = {alloc_addr:X8}");
-
-            if (size > 0 && !alloc_addr.IsNullPtr)
+            if (size == 0 || (size % alignment != 0))
             {
-                MemoryManager.MemoryBlock block = _memoryManager.Allocator.AllocateVirtualMemory(size, 0);
-                Console.WriteLine($"[SysMemory] sys_memory_allocate: [0x{block.VirtualAddress:X8} - 0x{block.End:X8}]");
-
-                //Write the handle at the alloc_addr*
-                _memoryManager.Write<BigEndian<uint>>(alloc_addr, block.VirtualAddress);
-            }
-            else
-            {
-                Console.WriteLine($"[SysMemory] sys_memory_allocate size == 0");
+                return CellEAlign;
             }
 
+            if (alignment == 0)
+            {
+                return CellEInval;
+            }
+
+            MemoryManager.MemoryBlock block = _memoryManager.Allocator.AllocateHeapMemory((uint)size, alignment);
+            _memoryManager.Write<BigEndian<uint>>(addressPtr, block.VirtualAddress);
+
+            Console.WriteLine($"[SysMemory] SysMemoryAllocate: size = 0x{size:X8}, flags = 0x{flags:X16}");
             return CellOk;
         }
 
@@ -62,7 +64,7 @@ namespace PS3Sharp.OS.Syscall
                 _memoryManager.Allocator.FreeByVirtualAddress(ptr);
             }
 
-            Console.WriteLine($"[SysMemory] sys_Memory_Free");
+            Console.WriteLine($"[SysMemory] SysMemoryFree");
             return CellOk;
         }
 
@@ -70,17 +72,33 @@ namespace PS3Sharp.OS.Syscall
         {
             GuestPtr<SysMemoryInfo> memory_info_ptr = ppu.ReadArg<GuestPtr<SysMemoryInfo>>(Arg0);
 
-            uint total_size = MemoryConstants.RamSize;
+            uint totalSize = MemoryConstants.RamSize;
 
-            SysMemoryInfo memory_info = new()
+            SysMemoryInfo info = new()
             {
-                TotalUserMemory = total_size,
-                AvailableUserMemory = total_size //stub
+                TotalUserMemory = totalSize,
+                AvailableUserMemory = totalSize //stub
             };
 
-            _memoryManager.Write(memory_info_ptr, memory_info);
-            Console.WriteLine($"[SysMemory] sys_memory_get_user_memory_size");
+            _memoryManager.Write(memory_info_ptr, info);
+
+            Console.WriteLine($"[SysMemory] SysMemoryGetUserMemorySize");
             return CellOk;
+        }
+
+        private static ulong GetAlignment(ulong flags)
+        {
+            if (flags == SysMemoryPageSize1m || flags == 0)
+            {
+                return 0x100000;
+            }
+
+            if (flags == SysMemoryPageSize64k)
+            {
+                return 0x10000;
+            }
+
+            return 0;
         }
     }
 }
