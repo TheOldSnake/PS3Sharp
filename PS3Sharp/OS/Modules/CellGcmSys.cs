@@ -507,6 +507,11 @@ namespace PS3Sharp.OS.Modules
             return DefaultSegmentWordSize;
         }
 
+        internal ulong CellGcmSetPrepareFlip(PpuThread ppu)
+        {
+            return CellGcmSetFlip(ppu);
+        }
+
         private void AllocateGcmMemory(PpuThread ppu)
         {
             // Allocate Gcm types

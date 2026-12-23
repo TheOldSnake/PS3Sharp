@@ -182,6 +182,7 @@ namespace PS3Sharp.OS
                 [NIdManager.GetNID("cellGcmResetFlipStatus")] = CellGcmSysHandler.CellGcmResetFlipStatus,
 
                 [NIdManager.GetNID("cellGcmSetFlip")] = CellGcmSysHandler.CellGcmSetFlip,
+                [NIdManager.GetNID("cellGcmSetPrepareFlip")] = CellGcmSysHandler.CellGcmSetPrepareFlip,
                 [NIdManager.GetNID("_cellGcmSetFlipCommand")] = CellGcmSysHandler.CellGcmSetFlip,
 
                 [NIdManager.GetNID("cellGcmSetWaitFlip")] = CellGcmSysHandler.CellGcmSetWaitFlip,
