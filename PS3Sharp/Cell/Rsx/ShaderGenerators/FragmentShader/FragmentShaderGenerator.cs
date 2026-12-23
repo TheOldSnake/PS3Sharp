@@ -434,7 +434,7 @@ namespace PS3Sharp.Cell.Rsx.ShaderGenerators.FragmentShader
 
             if (name.StartsWith("fs_tex") && instruction.PerspectiveCorrection)
             {
-                destination.AppendFormat("{0} * gl_FragCoord.w", name);
+                destination.AppendFormat("({0} * gl_FragCoord.w)", name);
                 return;
             }
 
