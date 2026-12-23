@@ -14,7 +14,7 @@ TODO
 
 # Acknowledgements
 
-This project explicitly builds upon information and code from:
+This project references the research and implementation of:
 - [RPCS3](https://github.com/RPCS3/rpcs3)
 - [ChonkyStation3](https://github.com/liuk7071/ChonkyStation3/)
 
