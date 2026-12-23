@@ -56,6 +56,16 @@ namespace PS3Sharp.OS.Modules
             internal BigEndian<uint> Ref;		 // Ref register. Initial value is 0xFFFFFFFF
         }
 
+        // Display buffer
+        [StructLayout(LayoutKind.Sequential)]
+        internal struct CellGcmDisplayBuffer : IPS3Struct
+        {
+            internal BigEndian<uint> Offset;
+            internal BigEndian<uint> Pitch;
+            internal BigEndian<uint> Width;
+            internal BigEndian<uint> Height;
+        }
+
         private static ReadOnlySpan<uint> TiledPitchesTable => 
         [
             0x00000000, 0x00000200, 0x00000300, 0x00000400,
@@ -86,6 +96,8 @@ namespace PS3Sharp.OS.Modules
         private static uint _configSize = (uint)Unsafe.SizeOf<CellGcmConfig>();
         private static uint _ctrlSize = (uint)Unsafe.SizeOf<CellGcmCtrl>();
         private static uint _ctxSize = (uint)Unsafe.SizeOf<CellGcmCtxData>();
+        private static uint _displayBufferSize = (uint)Unsafe.SizeOf<CellGcmCtxData>();
+        private static uint _displayBufferArraySize = _displayBufferSize * 8;
 
         private readonly MemoryManager _memoryManager;
         private RealitySynthesizer _rsx;
@@ -96,6 +108,7 @@ namespace PS3Sharp.OS.Modules
         private GuestPtr<CellGcmCtrl> _gcmCtrlPtr;
         private GuestPtr<BigEndian<ulong>> _labelsPtr;
         private GuestPtr<CellGcmCtxData> _defaultCtxPtr;
+        private GuestPtr<CellGcmDisplayBuffer> _displayBuffersPtr;
 
         // Offset table
         private CellGcmOffsetTable _offsetTable;
@@ -120,7 +133,7 @@ namespace PS3Sharp.OS.Modules
             _defaultCtxPtr = ctxPtr;
 
             // Initialize Rsx
-            GuestVoidPtr vram = _rsx.InitializeRsx(ppu, _gcmConfigPtr, _gcmCtrlPtr, _gcmCtxPtr, _labelsPtr);
+            GuestVoidPtr vram = _rsx.InitializeRsx(ppu, _gcmConfigPtr, _gcmCtrlPtr, _gcmCtxPtr, _labelsPtr, _displayBuffersPtr);
 
             // Create callback code
             GuestVoidPtr callback = CreateGcmCallback();
@@ -276,7 +289,16 @@ namespace PS3Sharp.OS.Modules
             uint width = ppu.ReadArg<uint>(Arg3);
             uint height = ppu.ReadArg<uint>(Arg4);
 
-            _rsx.SetFrameBuffer(bufferId, offset, pitch, width, height);
+            CellGcmDisplayBuffer displayBuffer = new()
+            {
+                Offset = offset,
+                Pitch = pitch,
+                Width = width,
+                Height = height,
+            };
+
+            uint address = _displayBuffersPtr + (bufferId * _displayBufferSize);
+            _memoryManager.Write(address, displayBuffer);
 
             Console.WriteLine($"[CellGcmSys] cellGcmSetDisplayBuffer bufferId = {bufferId} offset = 0x{offset:X} pitch = 0x{pitch:X} width = {width} height = {height}");
             return CellOk;
@@ -488,14 +510,18 @@ namespace PS3Sharp.OS.Modules
         private void AllocateGcmMemory(PpuThread ppu)
         {
             // Allocate Gcm types
+            uint alignment = 16;
 
             // Allocate config and context
-            _gcmConfigPtr = _memoryManager.Allocator.AllocateHeapMemory(_configSize, alignment: 16).VirtualAddress;
-            _gcmCtxPtr = _memoryManager.Allocator.AllocateHeapMemory(_ctxSize, alignment: 16).VirtualAddress;
+            _gcmConfigPtr = _memoryManager.Allocator.AllocateHeapMemory(_configSize, alignment).VirtualAddress;
+            _gcmCtxPtr = _memoryManager.Allocator.AllocateHeapMemory(_ctxSize, alignment).VirtualAddress;
 
             // Allocate ctrl and labels
-            _gcmCtrlPtr = _memoryManager.Allocator.AllocateHeapMemory(_ctrlSize, alignment: 16).VirtualAddress;
-            _labelsPtr = _memoryManager.Allocator.AllocateHeapMemory(LabelsSize, alignment: 16).VirtualAddress;
+            _gcmCtrlPtr = _memoryManager.Allocator.AllocateHeapMemory(_ctrlSize, alignment).VirtualAddress;
+            _labelsPtr = _memoryManager.Allocator.AllocateHeapMemory(LabelsSize, alignment).VirtualAddress;
+
+            // Allocate display buffer array
+            _displayBuffersPtr = _memoryManager.Allocator.AllocateHeapMemory(_displayBufferArraySize, alignment).VirtualAddress;
         }
 
         private void InitOffsetTable(in CellGcmConfig config)

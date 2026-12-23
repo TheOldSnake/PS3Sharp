@@ -5,6 +5,8 @@ using PS3Sharp.Common;
 using PS3Sharp.GuestMemory;
 using PS3Sharp.Renderers;
 using System.Buffers.Binary;
+using System.Runtime.CompilerServices;
+using System.Runtime.InteropServices;
 using static PS3Sharp.Cell.Rsx.RsxConstants;
 using static PS3Sharp.OS.Modules.CellGcmSys;
 
@@ -12,14 +14,6 @@ namespace PS3Sharp.Cell.Rsx
 {
     internal sealed partial class RealitySynthesizer : IEmulatorThread
     {
-        internal readonly struct RsxFrameBuffer
-        {
-            internal readonly uint Address { get; init; }
-            internal readonly uint Pitch { get; init; }
-            internal readonly uint Width { get; init; }
-            internal readonly uint Height { get; init; }
-        }
-
         internal enum RsxThreadStates
         {
             Running,
@@ -38,7 +32,6 @@ namespace PS3Sharp.Cell.Rsx
         private readonly VertexShaderGenerator _vertexShaderGenerator;
         private readonly FragmentShaderGenerator _fragmentShaderGenerator;
         private readonly Stack<uint> _callStack = new();
-        private readonly RsxFrameBuffer[] _frameBuffers = new RsxFrameBuffer[255];
         private GuestVoidPtr _vramPtr;
 
         // Gcm
@@ -46,6 +39,7 @@ namespace PS3Sharp.Cell.Rsx
         private GuestPtr<CellGcmCtxData> _ctxPtr;
         private GuestPtr<CellGcmCtrl> _ctrlPtr;
         private GuestPtr<BigEndian<ulong>> _labelsPtr;
+        private GuestPtr<CellGcmDisplayBuffer> _displayBuffersPtr;
         internal CellGcmOffsetTable OffsetTable { get; set; }
         internal ManualResetEventSlim CommandBufferCompletedEvent { get; } = new(false);
 
@@ -86,7 +80,13 @@ namespace PS3Sharp.Cell.Rsx
             };
         }
 
-        internal GuestVoidPtr InitializeRsx(PpuThread ppu, GuestPtr<CellGcmConfig> configPtr, GuestPtr<CellGcmCtrl> ctrlPtr, GuestPtr<CellGcmCtxData> ctxPtr, GuestPtr<BigEndian<ulong>> labelsPointer)
+        internal GuestVoidPtr InitializeRsx(
+            PpuThread ppu, 
+            GuestPtr<CellGcmConfig> configPtr, 
+            GuestPtr<CellGcmCtrl> ctrlPtr, 
+            GuestPtr<CellGcmCtxData> ctxPtr, 
+            GuestPtr<BigEndian<ulong>> labelsPointer, 
+            GuestPtr<CellGcmDisplayBuffer> displayBuffersPtr)
         {
             if (IsInitialized)
             {
@@ -97,6 +97,7 @@ namespace PS3Sharp.Cell.Rsx
             _ctrlPtr = ctrlPtr;
             _ctxPtr = ctxPtr;
             _labelsPtr = labelsPointer;
+            _displayBuffersPtr = displayBuffersPtr;
 
             // Allocate vram
             MemoryManager.MemoryBlock vram = _memoryManager.Allocator.AllocateVirtualAddress(MemoryConstants.RsxVideoMemStart, VramSize);
@@ -279,24 +280,10 @@ namespace PS3Sharp.Cell.Rsx
             return false;
         }
 
-        internal void SetFrameBuffer(int id, uint offset, uint pitch, uint width, uint height)
+        internal CellGcmDisplayBuffer GetDisplayBuffer(uint id)
         {
-            // TODO: Handle more than 2 framebuffers ...
-            if (id > 1)
-            {
-                throw new Exception($"[CellGcmSys] Set Display Buffer: {id}");
-            }
-
-            using (RsxLock.EnterScope())
-            {
-                _frameBuffers[id] = new()
-                {
-                    Address = _vramPtr.Address + offset,
-                    Pitch = pitch,
-                    Width = width,
-                    Height = height,
-                };
-            }
+            uint address = _displayBuffersPtr + (id * (uint)Unsafe.SizeOf<CellGcmDisplayBuffer>());
+            return _memoryManager.Read<CellGcmDisplayBuffer>(address);
         }
 
         internal void SetFlipStatus(GcmFlipStatus status)

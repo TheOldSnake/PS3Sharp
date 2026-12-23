@@ -1,6 +1,5 @@
 ﻿using PS3Sharp.Cell.Ppu.Interpreter;
 using PS3Sharp.Common;
-using System.Diagnostics;
 using System.Numerics;
 using System.Runtime.CompilerServices;
 using static PS3Sharp.Cell.Rsx.RsxConstants;
@@ -578,12 +577,18 @@ namespace PS3Sharp.Cell.Rsx
 
         private void Flip(ref RsxFifoCommand fifo)
         {
-            uint bufferID = fifo.ReadNextParameter();
+            uint id = fifo.ReadNextParameter();
+            CellGcmDisplayBuffer frameBuffer = GetDisplayBuffer(id);
+
+            uint address = _vramPtr.Address + frameBuffer.Offset;
+            uint width = frameBuffer.Width;
+            uint height = frameBuffer.Height;
+            uint pitch = frameBuffer.Pitch;
 
             if (CurrentState.FrameDirty)
             {
                 // This is probably inaccurate
-                Renderer.DrawFrame(1280, 720);
+                Renderer.DrawFrame(address, (int)width, (int)height, (int)pitch);
                 CurrentState.FrameDirty = false;
             }
 

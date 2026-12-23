@@ -1,5 +1,4 @@
 ﻿using PS3Sharp.Cell.Rsx;
-using System.Numerics;
 using static PS3Sharp.Cell.Rsx.RsxConstants;
 
 namespace PS3Sharp.Renderers
@@ -74,6 +73,6 @@ namespace PS3Sharp.Renderers
 
         internal void VertexBatchDraw(GcmPrimitive mode, int first, int count);
 
-        internal void DrawFrame(int width, int height);
+        internal void DrawFrame(uint displayBufferAddress, int width, int height, int pitch);
     }
 }

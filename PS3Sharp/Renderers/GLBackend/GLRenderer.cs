@@ -426,12 +426,22 @@ namespace PS3Sharp.Renderers.GLBackend
 
         public bool AddressIsSurface(uint address) => _cache.TryGetSurface(address, out _);
 
-        public void DrawFrame(int width, int height)
+        public void DrawFrame(uint displayBufferAddress, int width, int height, int pitch)
         {
-            // Blit the last draw FBO into the screen
+            // Get the drawing surface
+            if (!_cache.TryGetSurface(displayBufferAddress, out Surface surface))
+            {
+                Console.WriteLine($"[GLRenderer] No surface was created for display buffer: 0x{displayBufferAddress:X8}");
+                return;
+            }
+
+            // Blit the display buffer into the screen
             // we can also draw a square instrad of GL.BlitFramebuffer
-            GL.BindFramebuffer(FramebufferTarget.ReadFramebuffer, _state.LastBoundFbo);
+
+            GL.BindFramebuffer(FramebufferTarget.ReadFramebuffer, surface.FboHandle);
             GL.BindFramebuffer(FramebufferTarget.DrawFramebuffer, 0);
+
+            // TODO: Handle Pitch
 
             GL.BlitFramebuffer(0, 0, width, height, 0, 0, width, height, ClearBufferMask.ColorBufferBit, BlitFramebufferFilter.Nearest);
             _gameWindow.SwapBuffers();
