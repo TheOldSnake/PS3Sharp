@@ -1115,17 +1115,13 @@ namespace PS3Sharp.Cell.Rsx
         {
             // Still needs to be figured out
 
-            if (fifo.ParameterCount != 4)
-            {
-                throw new NotImplementedException($"[Rsx] Nv308aColor: Unexpected number of parameters = {fifo.ParameterCount}");
-            }
-
             uint address = OffsetToAddress((CurrentState.PointX << 2) + CurrentState.DestOffset, 0);
 
             // Write the constant to memory
-            for (uint i = 0; i < 4; i++)
+            while (!fifo.IsCompleted)
             {
-                _memoryManager.Write<BigEndian<uint>>(address + (i * 4), fifo.ReadNextParameter());
+                _memoryManager.Write<BigEndian<uint>>(address, fifo.ReadNextParameter());
+                address += 4;
             }
 
             // Invalidate the fragment program
