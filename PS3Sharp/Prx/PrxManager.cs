@@ -122,6 +122,8 @@ namespace PS3Sharp.Prx
             "libfontFT",
             "libfreetype",
 
+            "libresc",
+
             "libsre",    // Needed for probably every game in existence other than arkedo and gta
             "libjpgdec", // Needed for Minecraft
             "libpngdec"  // Needed for Minecraft
