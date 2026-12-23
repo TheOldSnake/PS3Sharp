@@ -123,10 +123,11 @@ namespace PS3Sharp.Prx
             "libfreetype",
 
             "libresc",
+            "libspurs_jq",
 
             "libsre",    // Needed for probably every game in existence other than arkedo and gta
             "libjpgdec", // Needed for Minecraft
-            "libpngdec"  // Needed for Minecraft
+            "libpngdec",  // Needed for Minecraft
 
            // "libgcm_sys"
         ];
