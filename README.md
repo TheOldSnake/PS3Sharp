@@ -14,13 +14,18 @@ TODO
 
 # Acknowledgements
 
-This project explicitly builds upon information and code from:
+This project references the research and implementation of:
 - [RPCS3](https://github.com/RPCS3/rpcs3)
 - [ChonkyStation3](https://github.com/liuk7071/ChonkyStation3/)
 
 It also uses documentation and resources from:
 - [PS3DevWiki](https://www.psdevwiki.com/ps3/)
 - [PSL1GHT](https://github.com/ps3dev/PSL1GHT)
+
+## License
+
+This project is licensed under the GNU General Public License
+v2.0 or later (GPL-2.0-or-later).
 
 # Showcase
 ![Arkedo](Images/arkedo.png)
