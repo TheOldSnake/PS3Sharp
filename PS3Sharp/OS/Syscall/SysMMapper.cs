@@ -1,6 +1,7 @@
 using PS3Sharp.Cell.Ppu;
 using PS3Sharp.Common;
 using PS3Sharp.GuestMemory;
+using System.Net;
 using static PS3Sharp.Cell.Arguments;
 using static PS3Sharp.Cell.ErrorCode;
 
@@ -29,6 +30,7 @@ namespace PS3Sharp.OS.Syscall
             internal readonly uint Size { get; }
             internal bool IsMapped { get; set; }
             internal uint MappedAddress { get; set; }
+            internal readonly uint End => MappedAddress + Size;
 
             internal SharedMemory(uint handle, uint size)
             {
@@ -136,6 +138,7 @@ namespace PS3Sharp.OS.Syscall
 
             SharedMemory sharedMemory = new(handle, (uint)size);
             _sharedMemory.Add(sharedMemory);
+            SortSharedMemory();
 
             Console.WriteLine($"[SysMMapper] SysMMapperAllocateSharedMemory: ID = 0x{handle:X} size = 0x{size:X}");
             return CellOk;
@@ -203,8 +206,8 @@ namespace PS3Sharp.OS.Syscall
                 return CellEInval;
             }
 
-            // Find an address to map and allocate immediately -- may or may not be reserved
-            uint destination = _memoryManager.Allocator.GetAllocatableAddressAt(startAddress, sharedMemory.Size, advance: true);
+            // Find an address to map and allocate immediately
+            uint destination = FindUnmappedAddress(startAddress, sharedMemory.Size);
             _memoryManager.Allocator.AllocateVirtualAddress(destination, sharedMemory.Size);
 
             // Write the dest address
@@ -213,8 +216,41 @@ namespace PS3Sharp.OS.Syscall
             // Update the shared memory list
             SetSharedMemoryMapping(sharedMemory, destination);
 
-            Console.WriteLine($"[SysMMapper] SysMMapperSearchAndMap: startAddress = 0x{startAddress:X8}, handle = 0x{handle:X8}, flags = 0x{flags:X16}");
+            Console.WriteLine($"[SysMMapper] SysMMapperSearchAndMap: startAddress = 0x{startAddress:X8}, handle = 0x{handle:X8}, flags = 0x{flags:X16} found: 0x{destination:X8}");
             return CellOk;
+        }
+
+        private uint FindUnmappedAddress(uint startAddress, uint size)
+        {
+            // Try to find a reserved but unmapped address
+            uint currentAddress = startAddress;
+
+            // Ensure that the list is sorted
+            SortSharedMemory();
+
+            foreach (SharedMemory sharedMemory in _sharedMemory)
+            {
+                if (sharedMemory.IsMapped)
+                {
+                    if (currentAddress + size <= sharedMemory.MappedAddress)
+                    {
+                        return currentAddress;
+                    }
+
+                    if (currentAddress < sharedMemory.End)
+                    {
+                        currentAddress = sharedMemory.End;
+                    }
+                }
+            }
+
+            // Ensure that we are still in a reserved range
+            if (!IsReservedAddress(currentAddress, size))
+            {
+                throw new InvalidOperationException($"[SysMMapper] Failed to find unmapped address");
+            }
+
+            return currentAddress;
         }
 
         private bool TryGetSharedMemoryByAddress(GuestVoidPtr address, out SharedMemory sharedMemory)
@@ -281,6 +317,7 @@ namespace PS3Sharp.OS.Syscall
             sharedMemory.IsMapped = true;
             sharedMemory.MappedAddress = address;
             _sharedMemory.Add(sharedMemory);
+            SortSharedMemory();
         }
 
         private void UnsetSharedMemoryMapping(SharedMemory sharedMemory)
@@ -288,6 +325,12 @@ namespace PS3Sharp.OS.Syscall
             _sharedMemory.Remove(sharedMemory);
             sharedMemory.IsMapped = false;
             _sharedMemory.Add(sharedMemory);
+            SortSharedMemory();
+        }
+
+        private void SortSharedMemory()
+        {
+            _sharedMemory.Sort((a, b) => a.MappedAddress.CompareTo(b.MappedAddress));
         }
     }
 }
