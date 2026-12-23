@@ -34,6 +34,7 @@ namespace PS3Sharp.OS
 
                 [SyscallId.SysFsOpen] = SysFsHandler.SysFsOpen,
                 [SyscallId.SysFsClose] = SysFsHandler.SysFsClose,
+                [SyscallId.SysFsstat] = SysFsHandler.SysFsStat,
                 [SyscallId.SysFsFstat] = SysFsHandler.SysFsFstat,
                 [SyscallId.SysFsRead] = SysFsHandler.SysFsRead,
                 [SyscallId.SysFsWrite] = SysFsHandler.SysFsWrite,

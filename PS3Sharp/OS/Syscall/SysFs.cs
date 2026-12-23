@@ -126,7 +126,7 @@ namespace PS3Sharp.OS.Syscall
             return CellOk;
         }
 
-        internal uint SysFsStat(PpuThread ppu)
+        internal ulong SysFsStat(PpuThread ppu)
         {
             uint pathPtr = ppu.ReadArg<uint>(Arg0);
             GuestPtr<CellFsStat> statPtr = ppu.ReadArg<GuestPtr<CellFsStat>>(Arg1);

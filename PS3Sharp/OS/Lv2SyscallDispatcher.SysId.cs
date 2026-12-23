@@ -142,6 +142,7 @@ namespace PS3Sharp.OS
             SysFsRead = 0x322,
             SysFsWrite = 0x323,
             SysFsClose = 0x324,
+            SysFsstat = 0x328,
             SysFsFstat = 0x329,
             SysFsLSeek = 0x332,
 
