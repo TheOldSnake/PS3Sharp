@@ -2,12 +2,12 @@
 {
     internal struct ModuleStubInfo
     {
-        //This is not one of the PS3 structs, I made it just to make identifying/patching the module function easier
+        // This is not one of the PS3 structs, I made it just to make identifying/patching the module function easier
         internal readonly string ModuleName;
         internal readonly string FunctionName;
         internal readonly uint NID;
-        internal readonly uint StubAddress; //The address of the beginning of the block
-        internal uint PatchStartAddress;    //The address of the patched code
+        internal readonly uint StubAddress; // The address of the beginning of the block
+        internal uint PatchStartAddress;    // The address of the patched code
 
         internal ModuleStubInfo(string moduleName, string functionName, uint nid, uint stubAddress)
         {

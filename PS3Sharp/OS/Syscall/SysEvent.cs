@@ -256,9 +256,7 @@ namespace PS3Sharp.OS.Syscall
         // Request may come from Cell Audio
         internal void AddEventQueue(uint handle, Lv2EventQueue eventQueue)
         {
-            bool ok = _eventQueues.TryAdd(handle, eventQueue);
-
-            if (!ok)
+            if (!_eventQueues.TryAdd(handle, eventQueue))
             {
                 throw new Exception($"[SysEvent] Could not add event queue to dictionary");
             }
@@ -266,9 +264,7 @@ namespace PS3Sharp.OS.Syscall
 
         private void RemoveEventQueue(uint handle)
         {
-            bool ok = _eventQueues.TryRemove(handle, out _);
-
-            if (!ok)
+            if (!_eventQueues.TryRemove(handle, out _))
             {
                 throw new Exception($"[SysEvent] Could not remove event queue from dictionary");
             }
@@ -276,9 +272,7 @@ namespace PS3Sharp.OS.Syscall
 
         private void AddEventPort(uint handle, Lv2EventPort eventPort)
         {
-            bool ok = _eventPorts.TryAdd(handle, eventPort);
-
-            if (!ok)
+            if (!_eventPorts.TryAdd(handle, eventPort))
             {
                 throw new Exception($"[SysEvent] Could not add event port to dictionary");
             }
@@ -286,9 +280,7 @@ namespace PS3Sharp.OS.Syscall
 
         private void RemoveEventPort(uint handle)
         {
-            bool ok = _eventPorts.TryRemove(handle, out _);
-
-            if (!ok)
+            if (!_eventPorts.TryRemove(handle, out _))
             {
                 throw new Exception($"[SysEvent] Could not remove event port from dictionary");
             }

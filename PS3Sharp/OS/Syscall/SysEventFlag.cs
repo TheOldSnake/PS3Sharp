@@ -115,9 +115,7 @@ namespace PS3Sharp.OS.Syscall
 
         private void AddEventFlag(uint handle, Lv2EventFlag eventFlag)
         {
-            bool success = _eventFlags.TryAdd(handle, eventFlag);
-
-            if (!success)
+            if (!_eventFlags.TryAdd(handle, eventFlag))
             {
                 throw new Exception($"[SysEventFlag] Could not add event flag: 0x{handle:X8} to dictionary");
             }
@@ -125,9 +123,7 @@ namespace PS3Sharp.OS.Syscall
 
         private void RemoveEventFlag(uint handle)
         {
-            bool success = _eventFlags.TryRemove(handle, out _);
-
-            if (!success)
+            if (!_eventFlags.TryRemove(handle, out _))
             {
                 throw new Exception($"[SysEventFlag] Could not remove event flag: 0x{handle:X8} from dictionary");
             }

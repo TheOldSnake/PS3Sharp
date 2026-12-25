@@ -137,7 +137,6 @@ namespace PS3Sharp.OS.Modules
             if (ModuleMap.TryGetValue(id, out string? name))
             {
                 Console.WriteLine($"[CellSysModule] cellSysmoduleLoadModule requested: {name}");
-
             }
             else
             {

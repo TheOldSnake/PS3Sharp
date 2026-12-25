@@ -10,11 +10,15 @@ namespace PS3Sharp.OS.Syscall
 {
     internal sealed class SysPpuThread
     {
-        private readonly string[] IgnoredThreads = [
-           // Minecraft -- these PPU threads expect the SPU to be functional, will crash otherwise 
-           //"MinecraftSpursHdlr0",
-           //"_libjpgdecSpursHdlr0",
-           //"_libpngdecSpursHdlr0", 
+        internal struct ThreadStackInfo : IPS3Struct
+        {
+            internal BigEndian<uint> addr;
+            internal BigEndian<uint> size;
+        }
+
+        private readonly string[] IgnoredThreads = 
+        [
+
         ];
 
         private readonly ThreadManager _threadManager;
@@ -60,9 +64,6 @@ namespace PS3Sharp.OS.Syscall
 
         internal ulong SysPPUThreadCreate(PpuThread ppu)
         {
-            //int sys_ppu_thread_create(sys_ppu_thread_t *thread_id, & void (*entry)(uint64_t), uint64_t arg, 0, int prio, size_t stacksize, uint64_t flags, const char *threadname); 
-
-            //Read arguments
             GuestPtr<BigEndian<ulong>> id_ptr = ppu.ReadArg<GuestPtr<BigEndian<ulong>>>(Arg0);
             GuestVoidPtr entry = ppu.ReadArg<GuestVoidPtr>(Arg1);
             ulong arg = ppu.ReadArg<ulong>(Arg2);
@@ -135,23 +136,11 @@ namespace PS3Sharp.OS.Syscall
 
             if (_memoryManager.Read<BigEndian<uint>>(once_ctrl_ptr) == 0)
             {
-
-                //uint pc = MemoryManager.Read<uint>(ptr_to_pc);
-                //ReadOnlySpan<ulong> args = [0,0,0,0,0];
-
                 PpuInterpreter.ExecuteFunction(ppu, ptr_to_pc, toc: true, []);
-
-                _memoryManager.Write<BigEndian<uint>>(once_ctrl_ptr, 1);        //SYS_PPU_THREAD_DONE_INIT
+                _memoryManager.Write<BigEndian<uint>>(once_ctrl_ptr, 1);        // SYS_PPU_THREAD_DONE_INIT
             }
 
             return CellOk;
-        }
-
-
-        internal struct ThreadStackInfo : IPS3Struct
-        {
-            internal BigEndian<uint> addr;
-            internal BigEndian<uint> size;
         }
 
         internal ulong SysPPUThreadGetStackInfo(PpuThread ppu)

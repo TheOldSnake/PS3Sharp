@@ -103,9 +103,7 @@ namespace PS3Sharp.OS.Syscall
 
         private void AddSemaphore(uint id, Lv2Semaphore semaphore)
         {
-            bool success = _semaphores.TryAdd(id, semaphore);
-
-            if (!success)
+            if (!_semaphores.TryAdd(id, semaphore))
             {
                 throw new Exception($"[SysSemaphore] Could not add semaphore to dictionary");
             }
@@ -113,9 +111,7 @@ namespace PS3Sharp.OS.Syscall
 
         private void RemoveSemaphore(uint id)
         {
-            bool success = _semaphores.TryRemove(id, out _);
-
-            if (!success)
+            if (!_semaphores.TryRemove(id, out _))
             {
                 throw new Exception($"[SysSemaphore] Could not remove semaphore from dictionary");
             }

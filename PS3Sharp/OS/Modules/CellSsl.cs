@@ -8,7 +8,7 @@ namespace PS3Sharp.OS.Modules
 {
     internal sealed class CellSsl
     {
-        internal const string CertificatesPath = @"dev_flash\data\cert";
+        internal const string CertificatesPath = @"dev_flash/data/cert";
         private readonly MemoryManager _memoryManager;
         private readonly Dictionary<string, byte[]> _certificatesData;
 

@@ -14,7 +14,7 @@ namespace PS3Sharp.OS.Modules
     internal sealed class ModulePatcher
     {
         [StructLayout(LayoutKind.Sequential)]
-        internal struct PRXParam : IPS3Struct
+        internal struct PrxParam : IPS3Struct
         {
             internal BigEndian<uint> Size;
             internal BigEndian<uint> Magic;
@@ -30,7 +30,7 @@ namespace PS3Sharp.OS.Modules
         }
 
         [StructLayout(LayoutKind.Sequential)]
-        internal struct PRXStubHeader : IPS3Struct
+        internal struct PrxStubHeader : IPS3Struct
         {
             internal byte SSize;
             internal byte SUnk0;
@@ -55,15 +55,15 @@ namespace PS3Sharp.OS.Modules
         // For main elf
         internal void HandleMainElfImports(BinaryReader reader, ElfHeader64 mainHeader, MemoryManager memoryManager, ElfLoader elfLoader)
         {
-            if (TryFindProgram(reader, ref mainHeader, PrxParam, out ProgramHeader64 prxProgram))
+            if (TryFindProgram(reader, ref mainHeader, ElfDefinitions.PrxParam, out ProgramHeader64 prxProgram))
             {
                 ulong offs = prxProgram.p_offset;
-                PRXParam prx = ReadElfStruct<PRXParam>(reader, (long)offs);
+                PrxParam prx = ReadElfStruct<PrxParam>(reader, (long)offs);
 
-                uint sizeOfStubHeader = (uint)Unsafe.SizeOf<PRXStubHeader>();
+                uint sizeOfStubHeader = (uint)Unsafe.SizeOf<PrxStubHeader>();
                 uint spanLength = (prx.LibsSubEnd - prx.LibStubStart) / sizeOfStubHeader;
 
-                ReadOnlySpan<PRXStubHeader> moduleStubs = memoryManager.ReadArray<PRXStubHeader>(prx.LibStubStart, (int)spanLength);
+                ReadOnlySpan<PrxStubHeader> moduleStubs = memoryManager.ReadArray<PrxStubHeader>(prx.LibStubStart, (int)spanLength);
                 ImportModules(moduleStubs, memoryManager);
             }
             else
@@ -72,13 +72,13 @@ namespace PS3Sharp.OS.Modules
             }
         }
 
-        internal void ImportModules(ReadOnlySpan<PRXStubHeader> moduleStubs, MemoryManager memoryManager)
+        internal void ImportModules(ReadOnlySpan<PrxStubHeader> moduleStubs, MemoryManager memoryManager)
         {
             int length = moduleStubs.Length;
 
             for (int i = 0; i < length; i++)
             {
-                PRXStubHeader moduleStub = moduleStubs[i];
+                PrxStubHeader moduleStub = moduleStubs[i];
                 string moduleName = memoryManager.ReadString(moduleStub.SModuleName);
                 Console.WriteLine($"Module Import: {moduleName}");
 
@@ -114,8 +114,11 @@ namespace PS3Sharp.OS.Modules
 
         internal void PatchModuleCallHLE(string moduleName, string functionName, uint nid, uint stubCodeAddress, MemoryManager memoryManager)
         {
-            ModuleStubInfo stubInfo = new(moduleName, functionName, nid, stubCodeAddress);
-            stubInfo.PatchStartAddress = WriteHLEStub(stubCodeAddress, memoryManager);
+            ModuleStubInfo stubInfo = new(moduleName, functionName, nid, stubCodeAddress)
+            {
+                PatchStartAddress = WriteHLEStub(stubCodeAddress, memoryManager)
+            };
+
             Stubs.Add(stubInfo);
         }
 
@@ -190,14 +193,14 @@ namespace PS3Sharp.OS.Modules
             throw new Exception($"Cannot find module at stub {stubAddress:X8}");
         }
 
-        private PRXParam ReadPRXParam(BinaryReader reader)
+        private PrxParam ReadPRXParam(BinaryReader reader)
         {
-            Span<byte> buffer = stackalloc byte[Unsafe.SizeOf<PRXParam>()];
+            Span<byte> buffer = stackalloc byte[Unsafe.SizeOf<PrxParam>()];
             reader.ReadExactly(buffer);
-            return MemoryMarshal.Read<PRXParam>(buffer);
+            return MemoryMarshal.Read<PrxParam>(buffer);
         }
 
-        internal void PrintPRXParam(PRXParam p)
+        internal void PrintPRXParam(PrxParam p)
         {
             Console.WriteLine("PRXParam:");
             Console.WriteLine($"size         = 0x{p.Size:X8}");

@@ -51,7 +51,6 @@ namespace PS3Sharp.OS.Syscall
             if (TryGetMutex(id, out Lv2Mutex? mutex))
             {
                 return mutex.Lock(ppu);
-
             }
             else
             {
@@ -66,7 +65,6 @@ namespace PS3Sharp.OS.Syscall
             if (TryGetMutex(id, out Lv2Mutex? mutex))
             {
                 return mutex.TryLock();
-
             }
             else
             {
@@ -81,7 +79,6 @@ namespace PS3Sharp.OS.Syscall
             if (TryGetMutex(id, out Lv2Mutex? mutex))
             {
                 return mutex.Unlock();
-
             }
             else
             {
@@ -93,8 +90,7 @@ namespace PS3Sharp.OS.Syscall
 
         private void AddMutex(Lv2Mutex mutex)
         {
-            bool success = _mutexes.TryAdd(mutex.Handle, mutex);
-            if (!success)
+            if (!_mutexes.TryAdd(mutex.Handle, mutex))
             {
                 throw new Exception($"[SysMutex] Could not add mutex 0x{mutex.Handle:X8} to dictionary");
             }
@@ -102,8 +98,7 @@ namespace PS3Sharp.OS.Syscall
 
         private void RemoveMutex(uint mutex_id)
         {
-            bool success = _mutexes.TryRemove(mutex_id, out _);
-            if (!success)
+            if (!_mutexes.TryRemove(mutex_id, out _))
             {
                 throw new Exception($"[SysMutex] Could not remove mutex 0x{mutex_id:X8} from dictionary");
             }

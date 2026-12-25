@@ -185,8 +185,6 @@ namespace PS3Sharp.OS.Modules
                 return CellAudioErrorParam;
             }
 
-
-
             // always lock this first, then lock memory
             lock (_audioThreadLock)
             {
@@ -241,7 +239,6 @@ namespace PS3Sharp.OS.Modules
                 return CellAudioErrorParam;
             }
 
-
             lock (_audioThreadLock)
             {
                 AudioPort port = _audioPorts[port_number];
@@ -254,7 +251,6 @@ namespace PS3Sharp.OS.Modules
                 else
                 {
                     return CellAudioErrorPortNotRun;
-
                 }
             }
         }
@@ -362,7 +358,6 @@ namespace PS3Sharp.OS.Modules
                     if (_sysEvent.TryGetEventQueueByID(_attachedEventID, out Lv2EventQueue? eventQueue))
                     {
                         eventQueue.Send(AudioEvent);
-
                     }
                     else
                     {

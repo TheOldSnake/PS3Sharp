@@ -39,7 +39,7 @@ namespace PS3Sharp.OS.Modules
 
         internal ulong SCENpTrophyRegisterContext(PpuThread ppu)
         {
-            // I am not sure how this works, but this code is baes on RPCS3 and chonkystation 
+            // I am not sure how this works, but this code is based on RPCS3 and chonkystation 
 
             uint ctx = ppu.ReadArg<uint>(Arg0);
             uint handle = ppu.ReadArg<uint>(Arg1);
@@ -58,7 +58,7 @@ namespace PS3Sharp.OS.Modules
 
             RunCallback(1, 3, 0, args, callback);    // Install the trophy data?
             RunCallback(4, 5, 3, args, callback);    // SCE_NP_TROPHY_STATUS_PROCESSING_SETUP
-            RunCallback(32, 6, 31, args, callback);    // SCE_NP_TROPHY_STATUS_PROCESSING_PROGRESS
+            RunCallback(32, 6, 31, args, callback);  // SCE_NP_TROPHY_STATUS_PROCESSING_PROGRESS
             RunCallback(6, 7, 5, args, callback);    // SCE_NP_TROPHY_STATUS_PROCESSING_FINALIZE
             RunCallback(1, 8, 0, args, callback);    // SCE_NP_TROPHY_STATUS_PROCESSING_COMPLETE
 

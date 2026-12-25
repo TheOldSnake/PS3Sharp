@@ -50,7 +50,6 @@ namespace PS3Sharp.OS.Syscall
             if (TryGetRWLock(id, out Lv2RWLock? rwlock))
             {
                 return rwlock.RLock(ppu, us_timeout);
-
             }
             else
             {
@@ -65,7 +64,6 @@ namespace PS3Sharp.OS.Syscall
             if (TryGetRWLock(id, out Lv2RWLock? rwlock))
             {
                 return rwlock.TryRLock();
-
             }
             else
             {
@@ -79,7 +77,6 @@ namespace PS3Sharp.OS.Syscall
             if (TryGetRWLock(id, out Lv2RWLock? rwlock))
             {
                 return rwlock.RUnlock();
-
             }
             else
             {
@@ -95,7 +92,6 @@ namespace PS3Sharp.OS.Syscall
             if (TryGetRWLock(id, out Lv2RWLock? rwlock))
             {
                 return rwlock.WLock(ppu, us_timeout);
-
             }
             else
             {
@@ -110,7 +106,6 @@ namespace PS3Sharp.OS.Syscall
             if (TryGetRWLock(id, out Lv2RWLock? rwlock))
             {
                 return rwlock.TryWLock();
-
             }
             else
             {
@@ -125,7 +120,6 @@ namespace PS3Sharp.OS.Syscall
             if (TryGetRWLock(id, out Lv2RWLock? rwlock))
             {
                 return rwlock.WUnlock();
-
             }
             else
             {
@@ -137,9 +131,7 @@ namespace PS3Sharp.OS.Syscall
 
         private void AddRWLock(uint id, Lv2RWLock rwlock)
         {
-            bool success = _readWtrieLocks.TryAdd(id, rwlock);
-
-            if (!success)
+            if (!_readWtrieLocks.TryAdd(id, rwlock))
             {
                 throw new Exception($"[SysRWLock] Could not add rwlock to dictionary");
             }
@@ -147,9 +139,7 @@ namespace PS3Sharp.OS.Syscall
 
         private void RemoveRWLock(uint id)
         {
-            bool success = _readWtrieLocks.TryRemove(id, out _);
-
-            if (!success)
+            if (!_readWtrieLocks.TryRemove(id, out _))
             {
                 throw new Exception($"[SysRWLock] Could not remove rwlock from dictionary");
             }

@@ -3,7 +3,7 @@ using PS3Sharp.Common;
 using PS3Sharp.GuestMemory;
 using PS3Sharp.OS.Lv2;
 using System.Collections.Concurrent;
-
+using System.Diagnostics.CodeAnalysis;
 using static PS3Sharp.Cell.Arguments;
 using static PS3Sharp.Cell.ErrorCode;
 using static PS3Sharp.OS.Lv2.Lv2LWMutex;
@@ -86,7 +86,6 @@ namespace PS3Sharp.OS.Modules
             if (GetLWMutex(id, out Lv2LWMutex? lwmutex))
             {
                 return lwmutex.TryLock(ppu);
-
             }
             else
             {
@@ -106,7 +105,6 @@ namespace PS3Sharp.OS.Modules
             if (GetLWMutex(id, out Lv2LWMutex? lwmutex))
             {
                 return lwmutex.Unlock();
-
             }
             else
             {
@@ -127,13 +125,11 @@ namespace PS3Sharp.OS.Modules
             return CellOk;
         }
 
-        internal bool GetLWMutex(uint id, out Lv2LWMutex? mutex) => _lwMutexes.TryGetValue(id, out mutex);
+        internal bool GetLWMutex(uint id, [NotNullWhen(true)] out Lv2LWMutex? mutex) => _lwMutexes.TryGetValue(id, out mutex);
 
         private void AddLWMutex(uint id, Lv2LWMutex mutex)
         {
-            bool success = _lwMutexes.TryAdd(id, mutex);
-
-            if (!success)
+            if (!_lwMutexes.TryAdd(id, mutex))
             {
                 throw new Exception($"[SysLwMutex] Could not add lwmutex 0x{id:X8} to dictionary");
             }
@@ -141,9 +137,7 @@ namespace PS3Sharp.OS.Modules
 
         private void RemoveLWMutex(uint id)
         {
-            bool success = _lwMutexes.TryRemove(id, out _);
-
-            if (!success)
+            if (!_lwMutexes.TryRemove(id, out _))
             {
                 throw new Exception($"[SysLwMutex] Could not remove lwmutex 0x{id:X8} from dictionary");
             }

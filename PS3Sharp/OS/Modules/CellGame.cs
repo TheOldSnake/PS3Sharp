@@ -93,8 +93,8 @@ namespace PS3Sharp.OS.Modules
         private readonly MemoryManager _memoryManager;
         private readonly FileSystemManager _fileSystemManager;
 
-        private string GuestContentDirectory => _fileSystemManager.GetGuestPath(_fileSystemManager.CurrentContentDirectory) + '\0';
-        private string GuestUSRDIR => _fileSystemManager.GetGuestPath(_fileSystemManager.CurrentContentDirectory) + @"/USRDIR" + '\0';
+        private string GuestContentDirectory => $"{_fileSystemManager.GetGuestPath(_fileSystemManager.CurrentContentDirectory)}'\0'";
+        private string GuestUSRDIR => $"{_fileSystemManager.GetGuestPath(_fileSystemManager.CurrentContentDirectory)}/USRDIR\0";
 
         internal CellGame(MemoryManager memoryManager, FileSystemManager fileSystemManager)
         {
@@ -193,7 +193,7 @@ namespace PS3Sharp.OS.Modules
                 if (sfo!.TryGetString(key, out string? value))
                 {
                     // Add null terminator
-                    Span<byte> str = Encoding.UTF8.GetBytes(value + '\0');
+                    Span<byte> str = Encoding.UTF8.GetBytes($"{value}\0");
 
                     if (str.Length > bufferSize)
                     {

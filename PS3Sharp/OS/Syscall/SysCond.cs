@@ -78,7 +78,6 @@ namespace PS3Sharp.OS.Syscall
             if (TryGetCond(cond_id, out Lv2Cond? cond))
             {
                 return cond.Signal();
-
             }
             else
             {
@@ -93,7 +92,6 @@ namespace PS3Sharp.OS.Syscall
             if (TryGetCond(cond_id, out Lv2Cond? cond))
             {
                 return cond.SignalAll();
-
             }
             else
             {
@@ -109,7 +107,6 @@ namespace PS3Sharp.OS.Syscall
             if (TryGetCond(cond_id, out Lv2Cond? cond))
             {
                 return cond.SignalTo(thread_id);
-
             }
             else
             {

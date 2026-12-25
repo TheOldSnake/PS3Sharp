@@ -2,7 +2,6 @@ using PS3Sharp.Cell;
 using PS3Sharp.Common;
 using System.Runtime.CompilerServices;
 using System.Runtime.InteropServices;
-using static PS3Sharp.Cell.Ppu.PpuThread;
 
 namespace PS3Sharp.OS.Modules
 {

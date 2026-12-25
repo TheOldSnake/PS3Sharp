@@ -7,7 +7,6 @@ using System.Runtime.CompilerServices;
 using System.Text;
 using static PS3Sharp.Cell.Arguments;
 using static PS3Sharp.Cell.ErrorCode;
-using static PS3Sharp.Cell.Ppu.PpuThread;
 
 namespace PS3Sharp.OS.Syscall
 {

@@ -4,7 +4,6 @@ using PS3Sharp.Common;
 using PS3Sharp.GuestMemory;
 using static PS3Sharp.Cell.Arguments;
 using static PS3Sharp.Cell.ErrorCode;
-using static PS3Sharp.GuestMemory.MemoryManager;
 
 namespace PS3Sharp.OS.Modules
 {
