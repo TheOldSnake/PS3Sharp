@@ -22,6 +22,7 @@ namespace PS3Sharp.FileSystem
         private static readonly ImmutableArray<string> _devices =
         [
             "/dev_hdd0", 
+            "/dev_hdd1", 
             "/dev_flash", 
             "/dev_bdvd", 
             "/app_home", 
@@ -389,6 +390,18 @@ namespace PS3Sharp.FileSystem
             return success;
         }
 
+        internal void CreateDirectory(string path)
+        {
+            Directory.CreateDirectory(path);
+        }
+
+        internal void Mount(string guestDevice, string hostPath)
+        {
+            Trace.Assert(_devices.Contains(guestDevice));
+            _mountedDevices[guestDevice] = hostPath;
+            Console.WriteLine($"[FileSystemManager] Mounted: {guestDevice} to {hostPath}");
+        }
+
         private bool TryLoadSFO()
         {
             if (!File.Exists(CurrentSfoDirectory))
@@ -398,13 +411,6 @@ namespace PS3Sharp.FileSystem
 
             _currentSFO = SfoLoader.LoadSFO(CurrentSfoDirectory);
             return true;
-        }
-
-        private void Mount(string guestDevice, string hostPath)
-        {
-            Trace.Assert(_devices.Contains(guestDevice));
-            _mountedDevices[guestDevice] = hostPath;
-            Console.WriteLine($"[FileSystemManager] Mounted: {guestDevice} to {hostPath}");
         }
 
         private string GetMountedPath(string guestPath)
