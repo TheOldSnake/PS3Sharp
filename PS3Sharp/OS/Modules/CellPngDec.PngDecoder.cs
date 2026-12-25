@@ -2,6 +2,7 @@ using PS3Sharp.FileSystem;
 using PS3Sharp.GuestMemory;
 using StbImageSharp;
 using System.Diagnostics;
+using static PS3Sharp.Cell.ErrorCode;
 
 namespace PS3Sharp.OS.Modules
 {
@@ -75,7 +76,13 @@ namespace PS3Sharp.OS.Modules
                 if (src.SrcSelect == CellPngdecFile)
                 {
                     string guestPath = _memoryManager.ReadString(src.Filename_ptr);
-                    string hostPath = _fileSystemManager.GetHostPath(guestPath);
+                    string hostPath = _fileSystemManager.GetHostPath(guestPath, out ulong error);
+
+                    if (error != CellOk)
+                    {
+                        throw new InvalidOperationException($"[CellPngDec] Path error: {guestPath}");
+                    }
+
                     dataStream = File.OpenRead(hostPath);
                 }
                 else
@@ -127,7 +134,7 @@ namespace PS3Sharp.OS.Modules
                         return 4;
 
                     default:
-                        throw new Exception($"[CellPNGDec] todo color size: {cellPngDecColor:X}");
+                        throw new Exception($"[CellPngDec] todo color size: {cellPngDecColor:X}");
                 }
             }
 
@@ -143,7 +150,7 @@ namespace PS3Sharp.OS.Modules
                         return ColorComponents.RedGreenBlueAlpha;
 
                     default:
-                        throw new Exception($"[CellPNGDec] todo color size: {cellPngDecColor:X}");
+                        throw new Exception($"[CellPngDec] todo color size: {cellPngDecColor:X}");
                 }
             }
 

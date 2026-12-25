@@ -129,7 +129,14 @@ namespace PS3Sharp.OS.Syscall
             GuestVoidPtr pathPtr = ppu.ReadArg<GuestVoidPtr>(Arg1);
 
             string guestPath = _memoryManager.ReadString(pathPtr);
-            string hostPath = _fileSystemManager.GetHostPath(guestPath);
+            string hostPath = _fileSystemManager.GetHostPath(guestPath, out ulong pathError);
+
+            if (pathError != CellOk)
+            {
+                Console.WriteLine($"[SysSpuImageOpen] Path error: {guestPath}");
+                return pathError;
+            }
+
             (ElfDefinitions.ElfHeader32 header, List<SysSpuSegment> segments) = _elfLoader.GetSpuElfInfo(hostPath, _memoryManager);
             WriteSpuImageInfo(header, segments, imagePtr);
 

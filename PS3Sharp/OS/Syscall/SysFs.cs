@@ -136,20 +136,14 @@ namespace PS3Sharp.OS.Syscall
             }
 
             string guestPath = _memoryManager.ReadString(pathPtr);
+            string hostPath = FileSystemManager.GetHostPath(guestPath, out ulong pathError);
 
-            // ?
-            if (string.IsNullOrEmpty(guestPath))
+            if (pathError != CellOk)
             {
-                return CellENoEnt;
+                Console.WriteLine($"[{ppu.ThreadName}] [SysFs] SysFstat path error: {guestPath}");
+                return pathError;
             }
 
-            // TODO
-            if (!IsGuestAbsolutePath(guestPath))
-            {
-                throw new Exception($"path is not absolute -- path = {guestPath}");
-            }
-
-            string hostPath = FileSystemManager.GetHostPath(guestPath);
             bool isDirectory = IsDirectory(hostPath);
             bool isFile = IsFile(hostPath);
 
@@ -238,14 +232,13 @@ namespace PS3Sharp.OS.Syscall
             // the mode is only in the syscall not the library
 
             string guestPath = _memoryManager.ReadString(pathPtr);
+            string hostPath = FileSystemManager.GetHostPath(guestPath, out ulong pathError);
 
-            if (!IsGuestAbsolutePath(guestPath))
+            if (pathError != CellOk)
             {
-                Console.WriteLine($"[{ppu.ThreadName}] [SysFsOpen] Error, path: {guestPath} is not absolute (CELL_ENOENT)");
-                return CellENoEnt;
+                Console.WriteLine($"[{ppu.ThreadName}] [SysFs] SysFsOpen path error: {guestPath}");
+                return pathError;
             }
-
-            string hostPath = FileSystemManager.GetHostPath(guestPath);
 
             if (IsFile(hostPath))
             {
@@ -367,15 +360,20 @@ namespace PS3Sharp.OS.Syscall
             GuestPtr<BigEndian<uint>> fdPtr = ppu.ReadArg<GuestPtr<BigEndian<uint>>>(Arg1);
 
             string guestPath = _memoryManager.ReadString(pathPtr);
-            string hostPath = FileSystemManager.GetHostPath(guestPath);
+            string hostPath = FileSystemManager.GetHostPath(guestPath, out ulong pathError);
 
-            // Console.WriteLine($"[SysFsOpenDir] SysFsOpenDir {guestPath}");
+            if (pathError != CellOk)
+            {
+                Console.WriteLine($"[{ppu.ThreadName}] [SysFs] SysFsOpenDir path error: {guestPath}");
+                return pathError;
+            }
 
             int handle = (int)_memoryManager.GetHandle();
             ulong result = FileSystemManager.OpenDirectory(hostPath, handle, ppu.ThreadID);
 
             if (result == CellOk)
             {
+                Console.WriteLine($"[SysFsOpenDir] SysFsOpenDir {guestPath}");
                 _memoryManager.Write<BigEndian<uint>>(fdPtr, (uint)handle);
             }
             else

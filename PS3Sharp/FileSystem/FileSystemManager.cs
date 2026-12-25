@@ -95,21 +95,20 @@ namespace PS3Sharp.FileSystem
 
         internal static bool IsGuestAbsolutePath(string guestPath) => guestPath.StartsWith('/');
 
-        internal string GetHostPath(string guestPath)
+        internal string GetHostPath(string guestPath, out ulong error)
         {
-            // Assuming absolute paths 
-            if (!IsGuestAbsolutePath(guestPath))
+            // Assuming always absolute paths 
+            if (string.IsNullOrEmpty(guestPath) || !IsGuestAbsolutePath(guestPath))
             {
-                throw new Exception($"[FileSystemManager] path is not absolute -- path = {guestPath}");
-            }
-            
-            // Root directory is emulator folder
-            if (guestPath == "/")
-            {
-                return ".";
+                error = CellENoEnt;
+                return string.Empty;
             }
 
-            return GetMountedPath(guestPath);
+            // Root directory is emulator folder
+            string hostPath = guestPath == "/" ? "." : GetMountedPath(guestPath);
+
+            error = CellOk;
+            return hostPath;
         }
 
         internal string GetGuestPath(string hostPath)
@@ -381,6 +380,8 @@ namespace PS3Sharp.FileSystem
             }
 
             // If no mounted device found use the path as is
+            // TODO: return an error
+
             return guestPath;
         }
 
