@@ -34,7 +34,7 @@ namespace PS3Sharp.Sfo
         internal const ushort ParamFormatArray = 0x204;
         internal const ushort ParamFormatUInt = 0x404;
 
-        internal static ParamSfo? LoadSFO(string path, bool printInfo)
+        internal static ParamSfo? LoadSfo(string path, bool printInfo)
         {
             if (!File.Exists(path) || !path.EndsWith(".SFO"))
             {

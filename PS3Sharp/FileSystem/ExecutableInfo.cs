@@ -21,7 +21,7 @@ namespace PS3Sharp.FileSystem
 
             if (!string.IsNullOrEmpty(sfoPath))
             {
-                Sfo = SfoLoader.LoadSFO(sfoPath, printInfo: false);
+                Sfo = SfoLoader.LoadSfo(sfoPath, printInfo: false);
             }
         }
 

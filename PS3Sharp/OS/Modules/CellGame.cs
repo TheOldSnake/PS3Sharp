@@ -158,7 +158,7 @@ namespace PS3Sharp.OS.Modules
 
             string key = CellGameParamId[id];
 
-            if (_fileSystemManager.TryGetCurrentSFO(out ParamSfo? sfo))
+            if (_fileSystemManager.TryGetCurrentSfo(out ParamSfo? sfo))
             {
                 if (sfo.TryGetUInt(key, out uint value))
                 {
@@ -188,7 +188,7 @@ namespace PS3Sharp.OS.Modules
             _memoryManager.ClearVirtualMemory(bufferPtr, bufferSize);
             string key = CellGameParamId[id];
 
-            if (_fileSystemManager.TryGetCurrentSFO(out ParamSfo? sfo))
+            if (_fileSystemManager.TryGetCurrentSfo(out ParamSfo? sfo))
             {
                 if (sfo.TryGetString(key, out string? value))
                 {

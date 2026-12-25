@@ -363,7 +363,7 @@ namespace PS3Sharp.FileSystem
             return _selectedExecutable.ExecutableId;
         }
 
-        internal bool TryGetCurrentSFO([NotNullWhen(true)] out ParamSfo? sfo)
+        internal bool TryGetCurrentSfo([NotNullWhen(true)] out ParamSfo? sfo)
         {
             Trace.Assert(_selectedExecutable != null, $"[FileSystemManager] No executable was selected!");
             sfo = _selectedExecutable?.Sfo;
