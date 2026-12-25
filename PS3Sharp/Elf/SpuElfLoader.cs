@@ -1,5 +1,4 @@
 ﻿using PS3Sharp.Common;
-using PS3Sharp.FileSystem;
 using PS3Sharp.GuestMemory;
 using PS3Sharp.OS.Syscall;
 using static PS3Sharp.Elf.ElfDefinitions;
@@ -8,10 +7,9 @@ namespace PS3Sharp.Elf
 {
     internal sealed class SpuElfLoader : ElfLoader
     {
-        internal (ElfHeader32 header, List<SysSpu.SysSpuSegment> segments) GetSpuElfInfo(string elfGuestPath, MemoryManager memoryManager)
+        internal (ElfHeader32 header, List<SysSpu.SysSpuSegment> segments) GetSpuElfInfo(string elfHostPath, MemoryManager memoryManager)
         {
             // Read the elf image from the file
-            string elfHostPath = FileSystemManager.GetHostPath(elfGuestPath);
             byte[] elf = File.ReadAllBytes(elfHostPath);
 
             // Allocate and copy the image

@@ -97,7 +97,7 @@ namespace PS3Sharp.OS
             SysVmHandler = new(_memoryManager);
             SysUtilHandler = new(_memoryManager);
             SysPPUThreadHandler = new(_threadManager, _memoryManager);
-            SysSPUHandler = new(_threadManager, _memoryManager, SysEventHandler);
+            SysSPUHandler = new(_threadManager, _memoryManager, fileSystemManager, SysEventHandler);
             SysCondHandler = new(_memoryManager, SysMutexHandler);
 
             // Initialize all module handlers
@@ -110,7 +110,7 @@ namespace PS3Sharp.OS
             CellAudioHandler = new(_memoryManager, SysEventHandler);
             CellVideoOutHandler = new(_memoryManager);
             CellSysModuleHandler = new(_memoryManager);
-            CellPngDecHandler = new(_memoryManager);
+            CellPngDecHandler = new(_memoryManager, fileSystemManager);
             CellRescHandler = new(_memoryManager, CellGcmSysHandler);
             CellRtcHandler = new(_memoryManager);
             CellFsHandler = new(_memoryManager, SysFsHandler);

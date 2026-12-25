@@ -7,7 +7,6 @@ using System.Runtime.CompilerServices;
 using System.Runtime.InteropServices;
 using static PS3Sharp.Cell.Arguments;
 using static PS3Sharp.Cell.ErrorCode;
-using static PS3Sharp.Cell.Ppu.PpuThread;
 using static PS3Sharp.FileSystem.FileSystemManager;
 
 namespace PS3Sharp.OS.Syscall
@@ -150,7 +149,7 @@ namespace PS3Sharp.OS.Syscall
                 throw new Exception($"path is not absolute -- path = {guestPath}");
             }
 
-            string hostPath = GetHostPath(guestPath);
+            string hostPath = FileSystemManager.GetHostPath(guestPath);
             bool isDirectory = IsDirectory(hostPath);
             bool isFile = IsFile(hostPath);
 
@@ -246,7 +245,7 @@ namespace PS3Sharp.OS.Syscall
                 return CellENoEnt;
             }
 
-            string hostPath = GetHostPath(guestPath);
+            string hostPath = FileSystemManager.GetHostPath(guestPath);
 
             if (IsFile(hostPath))
             {
@@ -364,7 +363,7 @@ namespace PS3Sharp.OS.Syscall
             GuestPtr<BigEndian<uint>> fdPtr = ppu.ReadArg<GuestPtr<BigEndian<uint>>>(Arg1);
 
             string guestPath = _memoryManager.ReadString(pathPtr);
-            string hostPath = GetHostPath(guestPath);
+            string hostPath = FileSystemManager.GetHostPath(guestPath);
 
             // Console.WriteLine($"[SysFsOpenDir] SysFsOpenDir {guestPath}");
 

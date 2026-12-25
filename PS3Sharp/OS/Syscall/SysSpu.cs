@@ -3,6 +3,7 @@ using PS3Sharp.Cell.Ppu;
 using PS3Sharp.Cell.Spu;
 using PS3Sharp.Common;
 using PS3Sharp.Elf;
+using PS3Sharp.FileSystem;
 using PS3Sharp.GuestMemory;
 using PS3Sharp.OS.Lv2;
 using System.Collections.Concurrent;
@@ -86,6 +87,7 @@ namespace PS3Sharp.OS.Syscall
 
         private readonly ThreadManager _threadManager;
         private readonly MemoryManager _memoryManager;
+        private readonly FileSystemManager _fileSystemManager;
         private readonly SysEvent _sysEvent;
 
         private readonly SpuElfLoader _elfLoader = new();
@@ -94,10 +96,11 @@ namespace PS3Sharp.OS.Syscall
         private int _maxUsableSpu = 6;
         private int _maxRawSpu = 0;
 
-        internal SysSpu(ThreadManager threadManager, MemoryManager memoryManager, SysEvent sysEvent)
+        internal SysSpu(ThreadManager threadManager, MemoryManager memoryManager, FileSystemManager fileSystemManager, SysEvent sysEvent)
         {
             _threadManager = threadManager;
             _memoryManager = memoryManager;
+            _fileSystemManager = fileSystemManager;
             _sysEvent = sysEvent;
         }
 
@@ -125,11 +128,12 @@ namespace PS3Sharp.OS.Syscall
             GuestPtr<SysSpuImage> imagePtr = ppu.ReadArg<GuestPtr<SysSpuImage>>(Arg0);
             GuestVoidPtr pathPtr = ppu.ReadArg<GuestVoidPtr>(Arg1);
 
-            string path = _memoryManager.ReadString(pathPtr);
-            (ElfDefinitions.ElfHeader32 header, List<SysSpuSegment> segments) = _elfLoader.GetSpuElfInfo(path, _memoryManager);
+            string guestPath = _memoryManager.ReadString(pathPtr);
+            string hostPath = _fileSystemManager.GetHostPath(guestPath);
+            (ElfDefinitions.ElfHeader32 header, List<SysSpuSegment> segments) = _elfLoader.GetSpuElfInfo(hostPath, _memoryManager);
             WriteSpuImageInfo(header, segments, imagePtr);
 
-            Console.WriteLine($"[SysSpuImageOpen] Path: {path} entry = 0x{header.e_entry:X8} segment count = {segments.Count}");
+            Console.WriteLine($"[SysSpuImageOpen] Path: {guestPath} entry = 0x{header.e_entry:X8} segment count = {segments.Count}");
 
             return CellOk;
         }

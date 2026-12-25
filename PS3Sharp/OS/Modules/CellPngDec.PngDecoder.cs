@@ -10,6 +10,7 @@ namespace PS3Sharp.OS.Modules
         private sealed class PngDecoder : IDisposable
         {
             private readonly MemoryManager _memoryManager;
+            private readonly FileSystemManager _fileSystemManager;
             private CellPngDecSrc _src;
             private Stream? _srcDataStream;
             
@@ -20,9 +21,10 @@ namespace PS3Sharp.OS.Modules
             internal int BitsPerPixel => ImageInfo.BitsPerChannel * NumberOfComponents;
             internal int ColorSpace => NumberOfComponents == 3 ? CellPngdecRgb : CellPngdecRgba;
 
-            internal PngDecoder(MemoryManager memoryManager)
+            internal PngDecoder(MemoryManager memoryManager, FileSystemManager fileSystemManager)
             {
-                _memoryManager = memoryManager;        
+                _memoryManager = memoryManager;
+                _fileSystemManager = fileSystemManager;
                 Handle = _memoryManager.GetHandle();
             }
 
@@ -73,7 +75,7 @@ namespace PS3Sharp.OS.Modules
                 if (src.SrcSelect == CellPngdecFile)
                 {
                     string guestPath = _memoryManager.ReadString(src.Filename_ptr);
-                    string hostPath = FileSystemManager.GetHostPath(guestPath);
+                    string hostPath = _fileSystemManager.GetHostPath(guestPath);
                     dataStream = File.OpenRead(hostPath);
                 }
                 else

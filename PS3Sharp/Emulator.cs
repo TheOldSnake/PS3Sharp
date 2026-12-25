@@ -21,10 +21,9 @@ namespace PS3Sharp
         private readonly PrxManager _prxManager;
         private readonly FileSystemManager _fileSystemManager;
 
-        private RealitySynthesizer _rsx { get; }
-        private CellGcmSys _gcm { get; }
-        private EmulatorWindow _widnow { get; }
-
+        private readonly RealitySynthesizer _rsx;
+        private readonly CellGcmSys _gcm;
+        private readonly EmulatorWindow _widnow;
 
         private readonly CellPad _cellPad;
         private readonly CellGame _cellGame;
@@ -60,6 +59,7 @@ namespace PS3Sharp
 
         private void RunExecutable(string elfPath)
         {
+            _fileSystemManager.InitializeFileSystem();
             uint entryPointer = LoadExecutable(elfPath);
             _prxManager.LoadPRXLibraries(_modulePatcher);
 

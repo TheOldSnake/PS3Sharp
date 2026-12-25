@@ -1,6 +1,7 @@
 using PS3Sharp.Cell;
 using PS3Sharp.Cell.Ppu;
 using PS3Sharp.Common;
+using PS3Sharp.FileSystem;
 using PS3Sharp.GuestMemory;
 using StbImageSharp;
 using System.Collections.Concurrent;
@@ -86,11 +87,13 @@ namespace PS3Sharp.OS.Modules
         internal const int CellPngdecArgb = 20;
 
         private readonly MemoryManager _memoryManager;
+        private readonly FileSystemManager _fileSystemManager;
         private readonly ConcurrentDictionary<uint, PngDecoder> _decoders = [];
 
-        internal CellPngDec(MemoryManager memoryManager)
+        internal CellPngDec(MemoryManager memoryManager, FileSystemManager fileSystemManager)
         {
             _memoryManager = memoryManager;
+            _fileSystemManager = fileSystemManager;
         }
 
         internal ulong CellPngDecCreate(PpuThread ppu)
@@ -100,7 +103,7 @@ namespace PS3Sharp.OS.Modules
             GuestPtr<CellPngDecThreadOutParam> thread_out_param_ptr = ppu.ReadArg<GuestPtr<CellPngDecThreadOutParam>>(Arg2);
 
             // Create a decoder
-            PngDecoder decoder = new(_memoryManager);
+            PngDecoder decoder = new(_memoryManager, _fileSystemManager);
 
             // Add it to the dictionary 
             AddPngDecoder(decoder);

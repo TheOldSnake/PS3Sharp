@@ -1,13 +1,12 @@
 using PS3Sharp.Common;
 using PS3Sharp.GuestMemory;
-using PS3Sharp.OS.Syscall;
 using PS3Sharp.Sfo;
 using System.Collections.Concurrent;
+using System.Collections.Immutable;
+using System.Diagnostics;
 using System.Diagnostics.CodeAnalysis;
-using System.Runtime.CompilerServices;
-using System.Text;
-using static PS3Sharp.OS.Syscall.SysFs;
 using static PS3Sharp.Cell.ErrorCode;
+using static PS3Sharp.OS.Syscall.SysFs;
 
 namespace PS3Sharp.FileSystem
 {
@@ -20,54 +19,90 @@ namespace PS3Sharp.FileSystem
         private readonly ConcurrentDictionary<int, GuestDirectory> _openDirectories = new();
         private SfoLoader? _currentSFO;
 
+        private static readonly ImmutableArray<string> _devices =
+        [
+            "/dev_hdd0", 
+            "/dev_flash", 
+            "/dev_bdvd", 
+            "/app_home", 
+            "/disc_games"
+        ];
+
+        private readonly Dictionary<string, string> _mountedDevices = [];
+
         internal string CurrentContentDirectory { get; private set; } = string.Empty;
-        internal string CurrentELFDirectory { get; private set; } = string.Empty;
-        internal string CurrentSFODirectory { get; private set; } = string.Empty;
+        internal string CurrentElfDirectory { get; private set; } = string.Empty;
+        internal string CurrentSfoDirectory { get; private set; } = string.Empty;
+        internal bool IsDiscGame = false;
 
         internal FileSystemManager(MemoryManager memoryManager)
         {
             _memoryManager = memoryManager;
-
-            if (!Directory.Exists(@"dev_hdd0\game"))
+            
+            foreach (string device in _devices)
             {
-                Console.WriteLine(@"Creating dev_hdd0\game");
-                Directory.CreateDirectory(@"dev_hdd0\game");
-            }
-
-            if (!Directory.Exists("dev_flash"))
-            {
-                Console.WriteLine("Creating dev_flash");
-                Directory.CreateDirectory("dev_flash");
-            }
-
-            if (!Directory.Exists("app_home"))
-            {
-                Console.WriteLine("Creating app_home");
-                Directory.CreateDirectory("app_home");
+                string rawName = device[1..];
+                Directory.CreateDirectory(rawName);
             }
         }
 
+        internal void InitializeFileSystem()
+        {
+            // Create and mount devices
+            foreach (string device in _devices)
+            {
+                switch (device)
+                {
+                    // Mount /app_home to USRDIR
+                    case "/app_home":
+                        Mount(device, Path.Combine(CurrentContentDirectory, "USRDIR"));
+                        break;
+
+                    // Mount /dev_bdvd to game root folder
+                    case "/dev_bdvd":
+                        if (IsDiscGame)
+                        {
+                            Mount(device, $"{Path.GetDirectoryName(CurrentContentDirectory)}");
+                        }
+                        break;
+
+                    // Mount /dev_name to dev_name
+                    default:
+                        Mount(device, device[1..]);
+                        break;
+                }
+            }
+        }
+
+        // Helpers
         internal static bool IsDirectory(string path) => Directory.Exists(path);
+
         internal bool IsDirectoryOpen(int fd) => _openDirectories.ContainsKey(fd);
+
         internal bool IsDirectoryOpen(string path) => _openDirectories.Values.Any(f => f.Path == path);
+
         internal bool TryGetDirectory(int fd, [NotNullWhen(true)] out GuestDirectory? directory) => _openDirectories.TryGetValue(fd, out directory);
 
         internal static bool IsFile(string path) => File.Exists(path);
+
         internal bool IsFileOpen(int fd) => _openFiles.ContainsKey(fd);
+
         internal bool IsFileOpen(string path) => _openFiles.Values.Any(f => f.FilePath == path);
+
         internal static bool IsEncryptedFile(string path) => path.EndsWith(".edat", StringComparison.OrdinalIgnoreCase) || path.EndsWith(".sdat", StringComparison.OrdinalIgnoreCase);
+
         internal static bool HasBeenDecrypted(string path) => File.Exists(path + ".unedat");
-        internal GuestFile GetFileByPath(string path) => _openFiles.Values.First(f => f.FilePath == path); // Normally not used
+
         internal bool TryGetFile(int fd, [NotNullWhen(true)] out GuestFile? file) => _openFiles.TryGetValue(fd, out file);
 
         internal static bool IsGuestAbsolutePath(string guestPath) => guestPath.StartsWith('/');
 
-        internal static string GetHostPath(string guestPath)
+        internal string GetHostPath(string guestPath)
         {
             // Assuming absolute paths 
             if (!IsGuestAbsolutePath(guestPath))
             {
-                throw new Exception($"[FileSystem] path is not absolute -- path = {guestPath}");
+                throw new Exception($"[FileSystemManager] path is not absolute -- path = {guestPath}");
             }
             
             // Root directory is emulator folder
@@ -76,14 +111,23 @@ namespace PS3Sharp.FileSystem
                 return ".";
             }
 
-            string hostPath = guestPath.Substring(1).Replace($"/", $"\\");
-            return hostPath;
+            return GetMountedPath(guestPath);
         }
 
-        internal static string GetGuestPath(string hostPath)
+        internal string GetGuestPath(string hostPath)
         {
-            string guestPath = "/" + hostPath.Replace($"\\", $"/");
-            return guestPath;
+            // Convert path\to\dir into /path/to/dir
+
+            // Replace \ with /
+            string path = hostPath.Replace('\\', '/');
+
+            // Append / for an absolute path
+            if (path[0] != '/')
+            {
+                path = $"/{path}";
+            }
+
+            return path;
         }
 
         internal static ulong GetFileSize(string filePath)
@@ -167,7 +211,7 @@ namespace PS3Sharp.FileSystem
         {
             if (mode < 0 || mode > 2)
             {
-                throw new InvalidOperationException($"[FileSystem] Invalid seek mode: {mode}");
+                throw new InvalidOperationException($"[FileSystemManager] Invalid seek mode: {mode}");
             }
 
             if (_openFiles.TryGetValue(fd, out GuestFile? file))
@@ -176,7 +220,7 @@ namespace PS3Sharp.FileSystem
             }
             else
             {
-                throw new InvalidOperationException("[FileSystem] file was not open!");
+                throw new InvalidOperationException("[FileSystemManager] file was not open!");
             }
         }
 
@@ -184,7 +228,7 @@ namespace PS3Sharp.FileSystem
         {
             if (nbytes > int.MaxValue)
             {
-                throw new Exception($"[FileSystem] Read amount is too large: {nbytes}");
+                throw new Exception($"[FileSystemManager] Read amount is too large: {nbytes}");
             }
 
             unsafe
@@ -201,13 +245,13 @@ namespace PS3Sharp.FileSystem
                     catch (EndOfStreamException e)
                     {
                         // Might be incorrect
-                        Console.WriteLine($"[FileSystem] Reached end of stream");
+                        Console.WriteLine($"[FileSystemManager] Reached end of stream");
                         return 0;
                     }
                 }
                 else
                 {
-                    throw new InvalidOperationException("[FileSystem] file was not open!");
+                    throw new InvalidOperationException("[FileSystemManager] file was not open!");
                 }
             }
 
@@ -244,7 +288,7 @@ namespace PS3Sharp.FileSystem
             }
             else
             {
-                throw new InvalidOperationException("[FileSystem] Directory was not open!");
+                throw new InvalidOperationException("[FileSystemManager] Directory was not open!");
             }
         }
 
@@ -264,7 +308,7 @@ namespace PS3Sharp.FileSystem
             for (int i = 0; i < executables.Count; i++)
             {
                 (string content, string elf) executable = executables[i];
-                Console.WriteLine($@"{i}: {executable.content}\{executable.elf}");
+                Console.WriteLine($@"{i}: {executable.elf}");
             }
 
             int index;
@@ -284,21 +328,23 @@ namespace PS3Sharp.FileSystem
 
             (string content, string elf) = executables[index];
 
-            CurrentContentDirectory = $@"dev_hdd0\game\{content}";
+            CurrentContentDirectory = content;
             Console.WriteLine($"Content: {CurrentContentDirectory}");
 
-            CurrentELFDirectory = $"{CurrentContentDirectory}{@"\USRDIR\"}{elf}";
-            Console.WriteLine($"Elf: {CurrentELFDirectory}");
+            CurrentElfDirectory = elf;
+            Console.WriteLine($"Elf: {CurrentElfDirectory}");
 
-            string expectedSFOPath = $"{CurrentContentDirectory}{@"\PARAM.SFO"}";
-            CurrentSFODirectory = File.Exists(expectedSFOPath) ? expectedSFOPath : string.Empty;
+            string expectedSfoPath = Path.Combine(CurrentContentDirectory, "PARAM.SFO");
+            CurrentSfoDirectory = File.Exists(expectedSfoPath) ? expectedSfoPath : string.Empty;
 
-            if (CurrentSFODirectory != string.Empty)
+            if (CurrentSfoDirectory != string.Empty)
             {
-                Console.WriteLine($"Sfo: {CurrentSFODirectory}");
+                Console.WriteLine($"Sfo: {CurrentSfoDirectory}");
             }
 
-            elfPath = CurrentELFDirectory;
+            elfPath = CurrentElfDirectory;
+            IsDiscGame = elfPath.StartsWith("disc_games") && elfPath.Contains("PS3_GAME");
+
             return true;
         }
 
@@ -310,7 +356,7 @@ namespace PS3Sharp.FileSystem
             }
             else
             {
-                return Path.GetFileName(CurrentELFDirectory);
+                return Path.GetFileName(CurrentElfDirectory);
             }
         }
 
@@ -345,38 +391,58 @@ namespace PS3Sharp.FileSystem
 
         private bool TryLoadSFO()
         {
-            if (!File.Exists(CurrentSFODirectory))
+            if (!File.Exists(CurrentSfoDirectory))
             {
                 return false;
             }
 
-            _currentSFO = SfoLoader.LoadSFO(CurrentSFODirectory);
+            _currentSFO = SfoLoader.LoadSFO(CurrentSfoDirectory);
             return true;
         }
 
-        private List<(string content, string elf)> GetAllExecutables()
+        private void Mount(string guestDevice, string hostPath)
         {
-            DirectoryInfo allContents = new(@"dev_hdd0\game");
-            List<(string content, string elf)> executables = [];
+            Trace.Assert(_devices.Contains(guestDevice));
+            _mountedDevices[guestDevice] = hostPath;
+            Console.WriteLine($"[FileSystemManager] Mounted: {guestDevice} to {hostPath}");
+        }
 
-            foreach (DirectoryInfo content in allContents.GetDirectories())
+        private string GetMountedPath(string guestPath)
+        {
+            foreach (string device in _devices)
             {
-                foreach (DirectoryInfo contentSubDirectory in content.GetDirectories())
+                if (guestPath.StartsWith(device) && _mountedDevices.TryGetValue(device, out string? mountedPath))
                 {
-                    if (contentSubDirectory.Name == "USRDIR")
-                    {
-                        foreach (FileInfo usrDirFile in contentSubDirectory.GetFiles())
-                        {
-                            if (usrDirFile.Name.EndsWith($".elf"))
-                            {
-                                executables.Add((content.Name, usrDirFile.Name));
-                            }
-                        }
-                    }
+                    return guestPath.Replace(device, mountedPath);
                 }
             }
 
+            // If no mounted device found use the path as is
+            return guestPath;
+        }
+
+        private static List<(string content, string elf)> GetAllExecutables()
+        {
+            List<(string content, string elf)> executables = [];
+
+            SearchForExecutables(executables, "dev_hdd0");
+            SearchForExecutables(executables, "disc_games");
+
             return executables;
+        }
+
+        private static void SearchForExecutables(List<(string content, string elf)> executables, string directoryPath)
+        {
+            List<string>? elfPaths = Directory.EnumerateFiles(directoryPath, "*.elf", SearchOption.AllDirectories).ToList();
+            foreach (string elfPath in elfPaths)
+            {
+                string? content = Path.GetDirectoryName(Path.GetDirectoryName(elfPath));
+
+                if (!string.IsNullOrEmpty(content))
+                {
+                    executables.Add((content, elfPath));
+                }
+            }
         }
     }
 }
