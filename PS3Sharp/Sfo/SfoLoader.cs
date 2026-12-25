@@ -1,16 +1,16 @@
-using System.Diagnostics.CodeAnalysis;
+using System.Collections.Immutable;
 using System.Runtime.CompilerServices;
 using System.Runtime.InteropServices;
 using System.Text;
 
 namespace PS3Sharp.Sfo
 {
-    internal sealed class SfoLoader
+    internal static class SfoLoader
     {
         // Little Endian
 
         [StructLayout(LayoutKind.Sequential)]
-        internal struct SFOHeader
+        internal struct SfoHeader
         {
             internal uint Magic;
             internal uint Version;
@@ -20,7 +20,7 @@ namespace PS3Sharp.Sfo
         }
 
         [StructLayout(LayoutKind.Sequential)]
-        internal struct SFOIndexEntry
+        internal struct SfoIndexEntry
         {
             internal ushort KeyOffset;
             internal ushort ParamFormat;
@@ -34,22 +34,7 @@ namespace PS3Sharp.Sfo
         internal const ushort ParamFormatArray = 0x204;
         internal const ushort ParamFormatUInt = 0x404;
 
-        private readonly Dictionary<string, uint> _uintDictionary;
-        private readonly Dictionary<string, string> _stringsDictionary;
-
-        internal string TitleID => _stringsDictionary["TITLE_ID"];
-        internal string Title => _stringsDictionary["TITLE"];
-
-        private SfoLoader(Dictionary<string, uint> uints, Dictionary<string, string> strings)
-        {
-            _uintDictionary = uints;
-            _stringsDictionary = strings;
-        }
-
-        internal bool TryGetUInt(string key, out uint value) => _uintDictionary.TryGetValue(key, out value);
-        internal bool TryGetString(string key, [NotNullWhen(true)] out string? value) => _stringsDictionary.TryGetValue(key, out value);
-
-        internal static SfoLoader? LoadSFO(string path)
+        internal static ParamSfo? LoadSFO(string path, bool printInfo)
         {
             if (!File.Exists(path) || !path.EndsWith(".SFO"))
             {
@@ -58,29 +43,32 @@ namespace PS3Sharp.Sfo
             }
 
             ReadOnlySpan<byte> sfo = File.ReadAllBytes(path);
-            SFOHeader header = MemoryMarshal.Read<SFOHeader>(sfo);
+            SfoHeader header = MemoryMarshal.Read<SfoHeader>(sfo);
 
             if (header.Magic != MagicValue)
             {
                 throw new Exception($"[SFO] Magic value check failed");
             }
 
-            Console.WriteLine($"[SFO] Version = 0x{header.Version:X8}");
-            Console.WriteLine($"[SFO] KeyTableOffset = 0x{header.KeyTableOffset:X8}");
-            Console.WriteLine($"[SFO] DataTableOffset = 0x{header.DataTableOffset:X8}");
-            Console.WriteLine($"[SFO] EntriesCount = 0x{header.EntriesCount:X8}");
+            if (printInfo)
+            {
+                Console.WriteLine($"[SFO] Version = 0x{header.Version:X8}");
+                Console.WriteLine($"[SFO] KeyTableOffset = 0x{header.KeyTableOffset:X8}");
+                Console.WriteLine($"[SFO] DataTableOffset = 0x{header.DataTableOffset:X8}");
+                Console.WriteLine($"[SFO] EntriesCount = 0x{header.EntriesCount:X8}");
+            }
 
             Dictionary<string, uint> UIntsDictionary = [];
             Dictionary<string, string> StringsDictionary = [];
 
-            int headerSize = Unsafe.SizeOf<SFOHeader>();
-            int indexEntrySize = Unsafe.SizeOf<SFOIndexEntry>();
+            int headerSize = Unsafe.SizeOf<SfoHeader>();
+            int indexEntrySize = Unsafe.SizeOf<SfoIndexEntry>();
 
             for (int i = 0; i < header.EntriesCount; i++)
             {
                 // Read entry
                 int entryOffset = headerSize + (indexEntrySize * i);
-                SFOIndexEntry entry = MemoryMarshal.Read<SFOIndexEntry>(sfo.Slice(entryOffset));
+                SfoIndexEntry entry = MemoryMarshal.Read<SfoIndexEntry>(sfo.Slice(entryOffset));
 
                 // Read key
                 int keyOffset = (int)(header.KeyTableOffset + entry.KeyOffset);
@@ -106,7 +94,7 @@ namespace PS3Sharp.Sfo
                 }
             }
 
-            return new SfoLoader(UIntsDictionary, StringsDictionary);
+            return new ParamSfo(UIntsDictionary, StringsDictionary);
         }
 
         private static string ReadString(ReadOnlySpan<byte> sfo, int offset)
