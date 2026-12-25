@@ -33,7 +33,7 @@ namespace PS3Sharp.FileSystem
         internal string CurrentContentDirectory { get; private set; } = string.Empty;
         internal string CurrentElfDirectory { get; private set; } = string.Empty;
         internal string CurrentSfoDirectory { get; private set; } = string.Empty;
-        internal bool IsDiscGame = false;
+        internal bool IsDiscGame { get; private set; } = false;
 
         internal FileSystemManager(MemoryManager memoryManager)
         {
