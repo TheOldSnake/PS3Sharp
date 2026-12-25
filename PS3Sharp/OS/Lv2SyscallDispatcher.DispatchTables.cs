@@ -308,6 +308,7 @@ namespace PS3Sharp.OS
                 [NIdManager.GetNID("cellFsGetDirectoryEntries")] = CellFsHandler.CellFsGetDirectoryEntries,
                 [NIdManager.GetNID("cellFsOpendir")] = CellFsHandler.CellFsOpenDir,
                 [NIdManager.GetNID("cellFsClosedir")] = CellFsHandler.CellFsCloseDir,
+                [NIdManager.GetNID("cellFsSdataOpen")] = CellFsHandler.CellFsSdataOpen,
                 [NIdManager.GetNID("cellFsGetFreeSize")] = CellFsHandler.CellFsGetFreeSize,
 
                 // SCENpTrophy

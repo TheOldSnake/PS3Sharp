@@ -46,6 +46,18 @@ namespace PS3Sharp.OS.Modules
 
         internal ulong CellFsCloseDir(PpuThread ppu) => _sysFs.SysFsCloseDir(ppu);
 
+        internal ulong CellFsSdataOpen(PpuThread ppu)
+        {
+            int flags = ppu.ReadArg<int>(Arg1);
+
+            if (flags != ORdonly)
+            {
+                return CellEInval;
+            }
+
+            return _sysFs.SysFsOpen(ppu);
+        }
+
         internal ulong CellFsGetFreeSize(PpuThread ppu)
         {
             GuestVoidPtr path_ptr = ppu.ReadArg<GuestVoidPtr>(Arg0);
