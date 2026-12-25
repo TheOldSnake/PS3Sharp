@@ -317,7 +317,7 @@ namespace PS3Sharp.FileSystem
             {
                 if (int.TryParse(Console.ReadLine(), out index))
                 {
-                    if (index < _executables.Count)
+                    if (index < _executables.Count && index >= 0)
                     {
                         break;
                     }
