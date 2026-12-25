@@ -343,6 +343,10 @@ namespace PS3Sharp.OS
                 // CellIO
                 [NIdManager.GetNID("cellMouseGetInfo")] = CellIOHandler.CellMouseGetInfo,
                 [NIdManager.GetNID("cellPadPeriphGetInfo")] = CellIOHandler.CellPadPeriphGetInfo,
+
+                // CellSysCache
+                [NIdManager.GetNID("cellSysCacheMount")] = CellSysCache.CellSysCacheMount,
+
             }.ToImmutableDictionary();
 
             return moduleTable;

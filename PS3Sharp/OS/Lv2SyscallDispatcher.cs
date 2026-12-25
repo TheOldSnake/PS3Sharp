@@ -62,6 +62,7 @@ namespace PS3Sharp.OS
         internal CellNetCtl CellNetCtlHandler { get; }
         internal CellSsl CellSslHandler { get; }
         internal CellIO CellIOHandler { get; }
+        internal CellSysCache CellSysCache { get; }
 
         internal Lv2SyscallDispatcher(
             Prx.PrxManager prxManager,
@@ -119,6 +120,7 @@ namespace PS3Sharp.OS
             CellNetCtlHandler = new(_memoryManager);
             CellSslHandler = new(_memoryManager);
             CellIOHandler = new(_memoryManager);
+            CellSysCache = new(_memoryManager, fileSystemManager);
 
             // Create dispatch tables
             _syscallTable = CreateSyscallTable();

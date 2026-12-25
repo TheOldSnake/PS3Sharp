@@ -353,7 +353,11 @@ namespace PS3Sharp.OS.Syscall
         internal ulong SysFsMkDir(PpuThread ppu)
         {
             // todo
-            Console.WriteLine($"[SysFsMkDir] SysFsMkDir -> CellOk");
+            GuestPtr<byte> pathPtr = ppu.ReadArg<GuestPtr<byte>>(Arg0);
+            int mode = ppu.ReadArg<int>(Arg1);
+            string path = _memoryManager.ReadString(pathPtr);
+
+            Console.WriteLine($"[SysFsMkDir] SysFsMkDir {path} -> CellOk");
             return CellOk;
         }
 
