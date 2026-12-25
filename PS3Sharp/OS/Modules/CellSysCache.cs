@@ -51,7 +51,7 @@ namespace PS3Sharp.OS.Modules
             string cacheId = Encoding.UTF8.GetString(cache.Id).TrimEnd('\0');
             string cachePath = Encoding.UTF8.GetString(cache.Path).TrimEnd('\0');
 
-            string title = _fileSystemManager.GetCurrentTitleID();
+            string title = _fileSystemManager.GetCurrentTitleId();
             string cacheDirectory = $"dev_hdd1/caches/{title}-{cacheId}";
 
             _fileSystemManager.CreateDirectory(cacheDirectory);

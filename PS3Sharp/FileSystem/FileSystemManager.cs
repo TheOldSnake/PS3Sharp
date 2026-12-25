@@ -14,27 +14,22 @@ namespace PS3Sharp.FileSystem
     {
         internal static readonly bool AllowWrites = false; // TODO: Make it configurable
 
-        private readonly MemoryManager _memoryManager;
-        private readonly ConcurrentDictionary<int, GuestFile> _openFiles = new();
-        private readonly ConcurrentDictionary<int, GuestDirectory> _openDirectories = new();
-        private SfoLoader? _currentSFO;
-
         private static readonly ImmutableArray<string> _devices =
         [
-            "/dev_hdd0", 
-            "/dev_hdd1", 
-            "/dev_flash", 
-            "/dev_bdvd", 
-            "/app_home", 
+            "/dev_hdd0",
+            "/dev_hdd1",
+            "/dev_flash",
+            "/dev_bdvd",
+            "/app_home",
             "/disc_games"
         ];
 
+        private readonly MemoryManager _memoryManager;
+        private readonly ConcurrentDictionary<int, GuestFile> _openFiles = new();
+        private readonly ConcurrentDictionary<int, GuestDirectory> _openDirectories = new();
         private readonly Dictionary<string, string> _mountedDevices = [];
-
-        internal string CurrentContentDirectory { get; private set; } = string.Empty;
-        internal string CurrentElfDirectory { get; private set; } = string.Empty;
-        internal string CurrentSfoDirectory { get; private set; } = string.Empty;
-        internal bool IsDiscGame { get; private set; } = false;
+        private readonly List<ExecutableInfo> _executables = GetAllExecutables();
+        private ExecutableInfo? _selectedExecutable;
 
         internal FileSystemManager(MemoryManager memoryManager)
         {
@@ -49,6 +44,8 @@ namespace PS3Sharp.FileSystem
 
         internal void InitializeFileSystem()
         {
+            Trace.Assert(_selectedExecutable != null, $"[FileSystemManager] No executable was selected!");
+
             // Create and mount devices
             foreach (string device in _devices)
             {
@@ -56,14 +53,14 @@ namespace PS3Sharp.FileSystem
                 {
                     // Mount /app_home to USRDIR
                     case "/app_home":
-                        Mount(device, Path.Combine(CurrentContentDirectory, "USRDIR"));
+                        Mount(device, Path.Combine(_selectedExecutable.ContentPath, "USRDIR"));
                         break;
 
                     // Mount /dev_bdvd to game root folder
                     case "/dev_bdvd":
-                        if (IsDiscGame)
+                        if (_selectedExecutable.IsDiscExecutable)
                         {
-                            Mount(device, $"{Path.GetDirectoryName(CurrentContentDirectory)}");
+                            Mount(device, $"{Path.GetDirectoryName(_selectedExecutable.ContentPath)}");
                         }
                         break;
 
@@ -293,23 +290,26 @@ namespace PS3Sharp.FileSystem
             }
         }
 
+        internal void CreateDirectory(string path)
+        {
+            Directory.CreateDirectory(path);
+        }
+
         internal bool TryGetRequestedExecutable(out string elfPath)
         {
-            elfPath = string.Empty;
-            List<(string content, string elf)> executables = GetAllExecutables();
-
-            if (executables.Count == 0)
+            if (_executables.Count == 0)
             {
-                Console.WriteLine($"Did not find executables");
+                Console.WriteLine($"Did not find executables!");
+                elfPath = string.Empty;
                 return false;
             }
 
             Console.WriteLine($"Select which executable to launch:");
 
-            for (int i = 0; i < executables.Count; i++)
+            for (int i = 0; i < _executables.Count; i++)
             {
-                (string content, string elf) executable = executables[i];
-                Console.WriteLine($@"{i}: {executable.elf}");
+                ExecutableInfo executable = _executables[i];
+                Console.WriteLine($@"{i,-4}: [{executable.ExecutableId}] {executable.ExecutableTitle}");
             }
 
             int index;
@@ -318,7 +318,7 @@ namespace PS3Sharp.FileSystem
             {
                 if (int.TryParse(Console.ReadLine(), out index))
                 {
-                    if (index < executables.Count)
+                    if (index < _executables.Count)
                     {
                         break;
                     }
@@ -327,72 +327,9 @@ namespace PS3Sharp.FileSystem
                 Console.WriteLine($"Invalid input, please try again");
             }
 
-            (string content, string elf) = executables[index];
-
-            CurrentContentDirectory = content;
-            Console.WriteLine($"Content: {CurrentContentDirectory}");
-
-            CurrentElfDirectory = elf;
-            Console.WriteLine($"Elf: {CurrentElfDirectory}");
-
-            string expectedSfoPath = Path.Combine(CurrentContentDirectory, "PARAM.SFO");
-            CurrentSfoDirectory = File.Exists(expectedSfoPath) ? expectedSfoPath : string.Empty;
-
-            if (CurrentSfoDirectory != string.Empty)
-            {
-                Console.WriteLine($"Sfo: {CurrentSfoDirectory}");
-            }
-
-            elfPath = CurrentElfDirectory;
-            IsDiscGame = elfPath.StartsWith("disc_games") && elfPath.Contains("PS3_GAME");
-
+            _selectedExecutable = _executables[index];
+            elfPath = _selectedExecutable.ElfPath;
             return true;
-        }
-
-        internal string GetCurrentTitleString()
-        {
-            if (TryGetCurrentSFO(out SfoLoader? sfo))
-            {
-                return sfo!.Title;
-            }
-            else
-            {
-                return Path.GetFileName(CurrentElfDirectory);
-            }
-        }
-
-        internal string GetCurrentTitleID()
-        {
-            if (TryGetCurrentSFO(out SfoLoader? sfo))
-            {
-                return sfo!.TitleID;
-            }
-            else
-            {
-                return string.Empty;
-            }
-        }
-
-        internal bool TryGetCurrentSFO(out SfoLoader? sfo)
-        {
-            bool success;
-
-            if (_currentSFO == null)
-            {
-                success = TryLoadSFO();
-            }
-            else
-            {
-                success = true;
-            }
-
-            sfo = _currentSFO;
-            return success;
-        }
-
-        internal void CreateDirectory(string path)
-        {
-            Directory.CreateDirectory(path);
         }
 
         internal void Mount(string guestDevice, string hostPath)
@@ -402,15 +339,35 @@ namespace PS3Sharp.FileSystem
             Console.WriteLine($"[FileSystemManager] Mounted: {guestDevice} to {hostPath}");
         }
 
-        private bool TryLoadSFO()
+        internal string GetCurrentTitleContentPath()
         {
-            if (!File.Exists(CurrentSfoDirectory))
-            {
-                return false;
-            }
+            Trace.Assert(_selectedExecutable != null, $"[FileSystemManager] No executable was selected!");
+            return _selectedExecutable.ContentPath;
+        }
 
-            _currentSFO = SfoLoader.LoadSFO(CurrentSfoDirectory);
-            return true;
+        internal string GetCurrentTitleElfPath()
+        {
+            Trace.Assert(_selectedExecutable != null, $"[FileSystemManager] No executable was selected!");
+            return _selectedExecutable.ElfPath;
+        }
+
+        internal string GetCurrentTitleString()
+        {
+            Trace.Assert(_selectedExecutable != null, $"[FileSystemManager] No executable was selected!");
+            return _selectedExecutable.ExecutableTitle;
+        }
+
+        internal string GetCurrentTitleId()
+        {
+            Trace.Assert(_selectedExecutable != null, $"[FileSystemManager] No executable was selected!");
+            return _selectedExecutable.ExecutableId;
+        }
+
+        internal bool TryGetCurrentSFO([NotNullWhen(true)] out ParamSfo? sfo)
+        {
+            Trace.Assert(_selectedExecutable != null, $"[FileSystemManager] No executable was selected!");
+            sfo = _selectedExecutable?.Sfo;
+            return sfo != null;
         }
 
         private string GetMountedPath(string guestPath)
@@ -427,9 +384,9 @@ namespace PS3Sharp.FileSystem
             return guestPath;
         }
 
-        private static List<(string content, string elf)> GetAllExecutables()
+        private static List<ExecutableInfo> GetAllExecutables()
         {
-            List<(string content, string elf)> executables = [];
+            List<ExecutableInfo> executables = [];
 
             SearchForExecutables(executables, "dev_hdd0");
             SearchForExecutables(executables, "disc_games");
@@ -437,7 +394,7 @@ namespace PS3Sharp.FileSystem
             return executables;
         }
 
-        private static void SearchForExecutables(List<(string content, string elf)> executables, string directoryPath)
+        private static void SearchForExecutables(List<ExecutableInfo> executables, string directoryPath)
         {
             List<string>? elfPaths = Directory.EnumerateFiles(directoryPath, "*.elf", SearchOption.AllDirectories).ToList();
             foreach (string elfPath in elfPaths)
@@ -446,7 +403,10 @@ namespace PS3Sharp.FileSystem
 
                 if (!string.IsNullOrEmpty(content))
                 {
-                    executables.Add((content, elfPath));
+                    string expectedSfoPath = Path.Combine(content, "PARAM.SFO");
+                    string sfoPath = File.Exists(expectedSfoPath) ? expectedSfoPath : string.Empty;
+
+                    executables.Add(new ExecutableInfo(elfPath, content, sfoPath));
                 }
             }
         }

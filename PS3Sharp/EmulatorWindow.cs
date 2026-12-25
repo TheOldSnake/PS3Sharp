@@ -41,7 +41,7 @@ namespace PS3Sharp
 
                 GLFWProvider.CheckForMainThread = false;
                 string title = _fileSystemManager.GetCurrentTitleString();
-                string titleID = _fileSystemManager.GetCurrentTitleID();
+                string titleID = _fileSystemManager.GetCurrentTitleId();
                 NativeWindowSettings nativeSettings = CreateNativeWindowSettings(title, titleID);
                 GameWindow = CreateGameWindow(VSyncMode.Off, 0, nativeSettings);
                 GameWindow.MakeCurrent();

@@ -93,8 +93,8 @@ namespace PS3Sharp.OS.Modules
         private readonly MemoryManager _memoryManager;
         private readonly FileSystemManager _fileSystemManager;
 
-        private string GuestContentDirectory => $"{_fileSystemManager.GetGuestPath(_fileSystemManager.CurrentContentDirectory)}'\0'";
-        private string GuestUSRDIR => $"{_fileSystemManager.GetGuestPath(_fileSystemManager.CurrentContentDirectory)}/USRDIR\0";
+        private string GuestContentDirectory => $"{_fileSystemManager.GetGuestPath(_fileSystemManager.GetCurrentTitleContentPath())}'\0'";
+        private string GuestUSRDIR => $"{_fileSystemManager.GetGuestPath(_fileSystemManager.GetCurrentTitleContentPath())}/USRDIR\0";
 
         internal CellGame(MemoryManager memoryManager, FileSystemManager fileSystemManager)
         {
@@ -120,7 +120,7 @@ namespace PS3Sharp.OS.Modules
 
             if (!sizePtr.IsNullPtr)
             {
-                string hostDir = _fileSystemManager.CurrentContentDirectory;
+                string hostDir = _fileSystemManager.GetCurrentTitleContentPath();
                 int size = (int)FileSystemManager.GetDirectorySize(hostDir);
 
                 CellGameContentSize sizeStruct = new()
@@ -158,9 +158,9 @@ namespace PS3Sharp.OS.Modules
 
             string key = CellGameParamId[id];
 
-            if (_fileSystemManager.TryGetCurrentSFO(out SfoLoader? sfo))
+            if (_fileSystemManager.TryGetCurrentSFO(out ParamSfo? sfo))
             {
-                if (sfo!.TryGetUInt(key, out uint value))
+                if (sfo.TryGetUInt(key, out uint value))
                 {
                     _memoryManager.Write<BigEndian<uint>>(value_ptr, value);
                 }
@@ -188,9 +188,9 @@ namespace PS3Sharp.OS.Modules
             _memoryManager.ClearVirtualMemory(bufferPtr, bufferSize);
             string key = CellGameParamId[id];
 
-            if (_fileSystemManager.TryGetCurrentSFO(out SfoLoader? sfo))
+            if (_fileSystemManager.TryGetCurrentSFO(out ParamSfo? sfo))
             {
-                if (sfo!.TryGetString(key, out string? value))
+                if (sfo.TryGetString(key, out string? value))
                 {
                     // Add null terminator
                     Span<byte> str = Encoding.UTF8.GetBytes($"{value}\0");
