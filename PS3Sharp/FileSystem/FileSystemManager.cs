@@ -234,26 +234,14 @@ namespace PS3Sharp.FileSystem
 
                 if (_openFiles.TryGetValue(fd, out GuestFile? file))
                 {
-                    try
-                    {
-                        // Read directly into the buffer
-                        file.ReadExactly(nativeBuffer);
-                    }
-                    catch (EndOfStreamException e)
-                    {
-                        // Might be incorrect
-                        Console.WriteLine($"[FileSystemManager] Reached end of stream");
-                        return 0;
-                    }
+                    file.Read(nativeBuffer, out long amount);
+                    return (ulong)amount;
                 }
                 else
                 {
                     throw new InvalidOperationException("[FileSystemManager] file was not open!");
                 }
             }
-
-            //Return number of bytes read
-            return nbytes;
         }
 
         internal ulong Write(int fd, int nBytes, GuestVoidPtr sourceBuffer)

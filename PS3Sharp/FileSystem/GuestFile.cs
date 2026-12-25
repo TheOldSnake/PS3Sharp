@@ -52,14 +52,19 @@ namespace PS3Sharp.FileSystem
 
             internal long Seek(long offset, SeekOrigin origin) => _stream.Seek(offset, origin);
 
-            internal bool ReadExactly(Span<byte> buffer)
+            internal bool Read(Span<byte> buffer, out long readAmount)
             {
                 if (_reader == null || Access == FileAccess.Write)
                 {
+                    readAmount = 0;
                     return false;
                 }
 
-                _reader.ReadExactly(buffer);
+                // if the buffer is larger than the stream, read the remaining of the stream
+                long remaining = _reader.BaseStream.Length - _reader.BaseStream.Position;
+                readAmount = long.Min(remaining, buffer.Length);
+                _reader.ReadExactly(buffer[..(int)readAmount]);
+
                 return true;
             }
 

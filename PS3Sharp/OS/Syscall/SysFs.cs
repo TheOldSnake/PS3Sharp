@@ -300,7 +300,7 @@ namespace PS3Sharp.OS.Syscall
             ulong nbytes = ppu.ReadArg<ulong>(Arg2);
             GuestPtr<BigEndian<ulong>> nreadPtr = ppu.ReadArg<GuestPtr<BigEndian<ulong>>>(Arg3);
 
-            // Console.WriteLine($"[{ppu.ThreadName}] [SysFsRead] cellFsRead fd = 0x{fd:X} amount: 0x{nbytes:X} dest: 0x{buf:X}");
+            Console.WriteLine($"[{ppu.ThreadName}] [SysFsRead] cellFsRead fd = 0x{fd:X} amount: 0x{nbytes:X} dest: 0x{buf:X}");
 
             if (buf.IsNullPtr || nreadPtr.IsNullPtr || nbytes == 0)
             {
@@ -311,7 +311,7 @@ namespace PS3Sharp.OS.Syscall
             ulong readCount = FileSystemManager.Read(fd, nbytes, buf);                                  
 
             // Write back the number of bytes read
-            if (nreadPtr > 0)
+            if (nreadPtr != 0)
             {
                 _memoryManager.Write<BigEndian<ulong>>(nreadPtr, readCount);
             }
