@@ -110,6 +110,7 @@ namespace PS3Sharp.OS
                 [SyscallId.SysTimeGetTimebaseFrequency] = SysTimeHandler.SysTimeGetTimebaseFrequency,
 
                 [SyscallId.SysSpuImageOpen] = SysSPUHandler.SysSpuImageOpen,
+                [SyscallId.SysRawSpuCreate] = SysSPUHandler.SysRawSpuCreate,
                 [SyscallId.SysSpuInitialize] = SysSPUHandler.SysSpuInitialize,
                 [SyscallId.SysSpuThreadGroupCreate] = SysSPUHandler.SysSpuThreadGroupCreate,
                 [SyscallId.SysSpuThreadInitialize] = SysSPUHandler.SysSpuThreadInitialize,

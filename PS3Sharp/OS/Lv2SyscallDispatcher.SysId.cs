@@ -98,6 +98,7 @@ namespace PS3Sharp.OS
 
             // sys_spu
             SysSpuImageOpen = 0x09C,
+            SysRawSpuCreate = 0x0A0,
             SysSpuInitialize = 0x0A9,
             SysSpuThreadGroupCreate = 0x0AA,
             SysSpuThreadInitialize = 0x0AC,

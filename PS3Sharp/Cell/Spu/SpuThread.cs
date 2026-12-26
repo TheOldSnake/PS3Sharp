@@ -147,7 +147,7 @@ namespace PS3Sharp.Cell.Spu
         internal ThreadStatus Status { get; private set; } = ThreadStatus.Stopped;
         internal MemoryManager MemoryManager { get; }
 
-        internal SpuThread(string name, uint id, uint groupID, SysSpu.SysSpuImage img, SysSpu.SysSpuThreadArgument arg, MemoryManager memoryManager, Lv2SpuThreadGroup? ownerGroup)
+        internal SpuThread(string name, uint id, uint groupID, SysSpu.SysSpuImage img, SysSpu.SysSpuThreadArgument arg, MemoryManager memoryManager, Lv2SpuThreadGroup ownerGroup)
         {
             MemoryManager = memoryManager;
             ThreadName = name;
@@ -156,6 +156,14 @@ namespace PS3Sharp.Cell.Spu
             Image = img;
             Argument = arg;
             _ownerGroup = ownerGroup;
+            MemoryManager.RegisterReservationKey(ID);
+        }
+
+        internal SpuThread(string name, uint id, MemoryManager memoryManager)
+        {
+            MemoryManager = memoryManager;
+            ThreadName = name;
+            ID = id;
             MemoryManager.RegisterReservationKey(ID);
         }
 

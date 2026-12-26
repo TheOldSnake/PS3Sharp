@@ -55,7 +55,7 @@ namespace PS3Sharp.OS.Lv2
                 GuestVoidPtr name_ptr = attribute.NamePtr;
                 string thread_name = name_ptr.IsNullPtr ? "Unnamed-SPU" : _memoryManager.ReadString(name_ptr);
 
-                SpuThread spu = _threadManager.CreateSPUThread(thread_name, id, Handle, img, arg, this);
+                SpuThread spu = _threadManager.CreateSpuThread(thread_name, id, Handle, img, arg, this);
                 _spuThreads.Add(spu);
 
                 return spu;

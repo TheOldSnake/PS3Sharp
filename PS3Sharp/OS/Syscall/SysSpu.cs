@@ -96,12 +96,36 @@ namespace PS3Sharp.OS.Syscall
         private int _maxUsableSpu = 6;
         private int _maxRawSpu = 0;
 
+        private SpuThread[] _rawSpuThreads = [];
+
         internal SysSpu(ThreadManager threadManager, MemoryManager memoryManager, FileSystemManager fileSystemManager, SysEvent sysEvent)
         {
             _threadManager = threadManager;
             _memoryManager = memoryManager;
             _fileSystemManager = fileSystemManager;
             _sysEvent = sysEvent;
+        }
+
+        internal ulong SysRawSpuCreate(PpuThread ppu)
+        {
+            GuestPtr<BigEndian<uint>> idPtr = ppu.ReadArg<GuestPtr<BigEndian<uint>>>(Arg0);
+            GuestVoidPtr attribPtr = ppu.ReadArg<GuestVoidPtr>(Arg1); // sys_raw_spu_attribute_t*
+
+            int index = GetFreeRawSpuIndex();
+
+            if (index == -1)
+            {
+                throw new InvalidOperationException("[SysRawSpuCreate] No available raw spu!");
+            }
+
+            uint id = _memoryManager.GetHandle();
+            SpuThread spu = _threadManager.CreateRawSpuThread($"raw_spu_{index}", id);
+            _rawSpuThreads[index] = spu;
+
+            _memoryManager.Write<BigEndian<uint>>(idPtr, id);
+
+            Console.WriteLine($"[SysRawSpuCreate] Created raw spu: {index}");
+            return CellOk;
         }
 
         internal ulong SysSpuInitialize(PpuThread ppu)
@@ -117,9 +141,10 @@ namespace PS3Sharp.OS.Syscall
             }
 
             // Limit maximum usable spu cores to 6
-            _maxUsableSpu = int.Min(maxUsableSpu, 6);
+            _maxUsableSpu = 6;
             _maxRawSpu = _maxUsableSpu - maxRawSpu;
 
+            _rawSpuThreads = new SpuThread[_maxRawSpu];
             return CellOk;
         }
 
@@ -421,6 +446,19 @@ namespace PS3Sharp.OS.Syscall
             };
 
             _memoryManager.Write(imagePtr, image);
+        }
+
+        private int GetFreeRawSpuIndex()
+        {
+            for (int i = 0; i < _rawSpuThreads.Length; i++)
+            {
+                if (_rawSpuThreads[i] == null)
+                {
+                    return i;
+                }
+            }
+
+            return -1;
         }
     }
 }
