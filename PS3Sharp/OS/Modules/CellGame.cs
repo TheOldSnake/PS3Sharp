@@ -93,7 +93,7 @@ namespace PS3Sharp.OS.Modules
         private readonly MemoryManager _memoryManager;
         private readonly FileSystemManager _fileSystemManager;
 
-        private string GuestContentDirectory => $"{_fileSystemManager.GetGuestPath(_fileSystemManager.GetCurrentTitleContentPath())}'\0'";
+        private string GuestContentDirectory => $"{_fileSystemManager.GetGuestPath(_fileSystemManager.GetCurrentTitleContentPath())}\0";
         private string GuestUSRDIR => $"{_fileSystemManager.GetGuestPath(_fileSystemManager.GetCurrentTitleContentPath())}/USRDIR\0";
 
         internal CellGame(MemoryManager memoryManager, FileSystemManager fileSystemManager)
