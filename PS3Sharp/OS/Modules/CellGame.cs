@@ -22,6 +22,12 @@ namespace PS3Sharp.OS.Modules
             internal BigEndian<int> SysSizeKB;
         }
 
+        internal const uint CellGameGametypeSys = 0;
+        internal const uint CellGameGametypeDisc = 1;
+        internal const uint CellGameGametypeHdd = 2;
+        internal const uint CellGameGametypeGamedata = 3;
+        internal const uint CellGameGametypeHome = 4;
+
         internal const uint CellGameParamidTitle = 0;
         internal const uint CellGameParamidTitleDefault = 1;
         internal const uint CellGameParamidTitleJapanese = 2;
@@ -54,6 +60,7 @@ namespace PS3Sharp.OS.Modules
         internal const uint CellGameParamidAppVer = 106;
 
         internal const uint CellGameErrorNotpatch = 0x8002CB27;
+        internal const uint CellGameErrorParam = 0x8002cb07;
 
         internal static readonly ImmutableDictionary<uint, string> CellGameParamId = new Dictionary<uint, string>()
         {
@@ -109,6 +116,11 @@ namespace PS3Sharp.OS.Modules
             GuestPtr<CellGameContentSize> sizePtr = ppu.ReadArg<GuestPtr<CellGameContentSize>>(Arg2);
             GuestVoidPtr dirPtr = ppu.ReadArg<GuestVoidPtr>(Arg3);
 
+            if (typePtr.IsNullPtr || attribPtr.IsNullPtr)
+            {
+                return CellGameErrorParam;
+            }
+
             if (!dirPtr.IsNullPtr)
             {
                 //copy content dir
@@ -132,6 +144,9 @@ namespace PS3Sharp.OS.Modules
 
                 _memoryManager.Write(sizePtr, sizeStruct);
             }
+
+            uint type = _fileSystemManager.IsCurrentTitleDisc() ? CellGameGametypeDisc : CellGameGametypeHdd;
+            _memoryManager.Write<BigEndian<uint>>(typePtr, type);
 
             return CellOk;
         }

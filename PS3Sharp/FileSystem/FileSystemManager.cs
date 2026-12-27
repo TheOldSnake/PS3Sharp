@@ -350,6 +350,12 @@ namespace PS3Sharp.FileSystem
             return _selectedExecutable.ExecutableId;
         }
 
+        internal bool IsCurrentTitleDisc()
+        {
+            Trace.Assert(_selectedExecutable != null, $"[FileSystemManager] No executable was selected!");
+            return _selectedExecutable.IsDiscExecutable;
+        }
+
         internal bool TryGetCurrentSfo([NotNullWhen(true)] out ParamSfo? sfo)
         {
             Trace.Assert(_selectedExecutable != null, $"[FileSystemManager] No executable was selected!");
