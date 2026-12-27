@@ -219,7 +219,7 @@ namespace PS3Sharp.OS.Modules
             uint resolutionID = ppu.ReadArg<uint>(Arg0);
             GuestPtr<CellVideoResolution> resPtr = ppu.ReadArg<GuestPtr<CellVideoResolution>>(Arg1);
 
-            Console.WriteLine($"[CellGcmSys] cellVideoOutGetResolution resID = {(VideoResolution)resolutionID} resPtr = {resPtr:X8}");
+            Console.WriteLine($"[CellVideoOut] cellVideoOutGetResolution resID = {(VideoResolution)resolutionID} resPtr = {resPtr:X8}");
 
             (ushort width, ushort height) = VideoResolutionSizes[resolutionID];
             CellVideoResolution videoResolutionStruct = new();
