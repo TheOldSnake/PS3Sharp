@@ -107,29 +107,6 @@ namespace PS3Sharp.OS.Modules
             Resolution960x1080 = 13               // 960 x 1080
         }
 
-        internal readonly (ushort Width, ushort Height)[] VideoResolutionSizes =
-        [
-           (0, 0),        // 0  = Undefined
-
-           (1920, 1080),  // 1  = Resolution1080
-           (1280, 720),   // 2  = Resolution720
-
-           (0, 0),        // 3  = unused?
-
-           (640, 480),    // 4  = Resolution480
-           (720, 576),    // 5  = Resolution576
-
-           (0, 0),        // 6  = unused?
-           (0, 0),        // 7  = unused?
-           (0, 0),        // 8  = unused?
-           (0, 0),        // 9  = unused?
-
-           (1600, 1080),  // 10 = Resolution1600x1080
-           (1440, 1080),  // 11 = Resolution1440x1080
-           (1280, 1080),  // 12 = Resolution1280x1080
-           (960, 1080),   // 13 = Resolution960x1080          
-        ];
-
         internal const byte CellVideoOutScanModeInterlace = 0x00;
         internal const byte CellVideoOutScanModeProgressive = 0x01;
 
@@ -221,7 +198,7 @@ namespace PS3Sharp.OS.Modules
 
             Console.WriteLine($"[CellVideoOut] cellVideoOutGetResolution resID = {(VideoResolution)resolutionID} resPtr = {resPtr:X8}");
 
-            (ushort width, ushort height) = VideoResolutionSizes[resolutionID];
+            (ushort width, ushort height) = GetResolution((VideoResolution)resolutionID);
             CellVideoResolution videoResolutionStruct = new();
 
             if (width > 0 && height > 0)
@@ -309,6 +286,22 @@ namespace PS3Sharp.OS.Modules
             _memoryManager.Write(info_ptr, info);
             Console.WriteLine($"[CellVideoOut] cellVideoOutGetDeviceInfo");
             return CellOk;
+        }
+
+        private static (ushort width, ushort height) GetResolution(VideoResolution id)
+        {
+            return id switch
+            {
+                VideoResolution.Resolution1080 => (1920, 1080),
+                VideoResolution.Resolution720 => (1280, 720),
+                VideoResolution.Resolution480 => (854, 480),
+                VideoResolution.Resolution576 => (1024, 576),
+                VideoResolution.Resolution1600x1080 => (1600, 1080),
+                VideoResolution.Resolution1440x1080 => (1440, 1080),
+                VideoResolution.Resolution1280x1080 => (1280, 1080),
+                VideoResolution.Resolution960x1080 => (960, 1080),
+                _ => (0, 0),
+            };
         }
     }
 }
