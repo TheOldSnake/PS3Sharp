@@ -57,37 +57,37 @@ namespace PS3Sharp.OS.Modules
 
         internal static readonly ImmutableDictionary<uint, string> CellGameParamId = new Dictionary<uint, string>()
         {
-            [CellGameParamidTitle] = "TITLE",
-            [CellGameParamidTitleDefault] = "TITLE",
-            [CellGameParamidTitleJapanese] = "TITLE_00",
-            [CellGameParamidTitleEnglish] = "TITLE_01",
-            [CellGameParamidTitleFrench] = "TITLE_02",
-            [CellGameParamidTitleSpanish] = "TITLE_03",
-            [CellGameParamidTitleGerman] = "TITLE_04",
-            [CellGameParamidTitleItalian] = "TITLE_05",
-            [CellGameParamidTitleDutch] = "TITLE_06",
-            [CellGameParamidTitlePortuguese] = "TITLE_07",
-            [CellGameParamidTitleRussian] = "TITLE_08",
-            [CellGameParamidTitleKorean] = "TITLE_09",
-            [CellGameParamidTitleChineseT] = "TITLE_10",
-            [CellGameParamidTitleChineseS] = "TITLE_11",
-            [CellGameParamidTitleFinnish] = "TITLE_12",
-            [CellGameParamidTitleSwedish] = "TITLE_13",
-            [CellGameParamidTitleDanish] = "TITLE_14",
-            [CellGameParamidTitleNorwegian] = "TITLE_15",
-            [CellGameParamidTitlePolish] = "TITLE_16",
+            [CellGameParamidTitle]                 = "TITLE",
+            [CellGameParamidTitleDefault]          = "TITLE",
+            [CellGameParamidTitleJapanese]         = "TITLE_00",
+            [CellGameParamidTitleEnglish]          = "TITLE_01",
+            [CellGameParamidTitleFrench]           = "TITLE_02",
+            [CellGameParamidTitleSpanish]          = "TITLE_03",
+            [CellGameParamidTitleGerman]           = "TITLE_04",
+            [CellGameParamidTitleItalian]          = "TITLE_05",
+            [CellGameParamidTitleDutch]            = "TITLE_06",
+            [CellGameParamidTitlePortuguese]       = "TITLE_07",
+            [CellGameParamidTitleRussian]          = "TITLE_08",
+            [CellGameParamidTitleKorean]           = "TITLE_09",
+            [CellGameParamidTitleChineseT]         = "TITLE_10",
+            [CellGameParamidTitleChineseS]         = "TITLE_11",
+            [CellGameParamidTitleFinnish]          = "TITLE_12",
+            [CellGameParamidTitleSwedish]          = "TITLE_13",
+            [CellGameParamidTitleDanish]           = "TITLE_14",
+            [CellGameParamidTitleNorwegian]        = "TITLE_15",
+            [CellGameParamidTitlePolish]           = "TITLE_16",
             [CellGameParamidTitlePortugueseBrazil] = "TITLE_17",
-            [CellGameParamidTitleEnglishUk] = "TITLE_18",
-            [CellGameParamidTitleTurkish] = "TITLE_19",
+            [CellGameParamidTitleEnglishUk]        = "TITLE_18",
+            [CellGameParamidTitleTurkish]          = "TITLE_19",
 
-            [CellGameParamidTitleId] = "TITLE_ID",
-            [CellGameParamidVersion] = "VERSION",
-            [CellGameParamidPs3SystemVer] = "PS3_SYSTEM_VER",
-            [CellGameParamidAppVer] = "APP_VER",
+            [CellGameParamidTitleId]               = "TITLE_ID",
+            [CellGameParamidVersion]               = "VERSION",
+            [CellGameParamidPs3SystemVer]          = "PS3_SYSTEM_VER",
+            [CellGameParamidAppVer]                = "APP_VER",
 
-            [CellGameParamidParentalLevel] = "PARENTAL_LEVEL",
-            [CellGameParamidResolution] = "RESOLUTION",
-            [CellGameParamidSoundFormat] = "SOUND_FORMAT",
+            [CellGameParamidParentalLevel]         = "PARENTAL_LEVEL",
+            [CellGameParamidResolution]            = "RESOLUTION",
+            [CellGameParamidSoundFormat]           = "SOUND_FORMAT",
         }.ToImmutableDictionary();
 
         private readonly MemoryManager _memoryManager;
@@ -158,24 +158,20 @@ namespace PS3Sharp.OS.Modules
 
             string key = CellGameParamId[id];
 
-            if (_fileSystemManager.TryGetCurrentSfo(out ParamSfo? sfo))
-            {
-                if (sfo.TryGetUInt(key, out uint value))
-                {
-                    _memoryManager.Write<BigEndian<uint>>(value_ptr, value);
-                }
-                else
-                {
-                    throw new Exception($"[CellGame] CellGameGetParamInt cannot find key = {key}");
-                }
-
-                Console.WriteLine($"[CellGame] CellGameGetParamInt key = {key} value = {value}");
-            }
-            else
+            if (!_fileSystemManager.TryGetCurrentSfo(out ParamSfo? sfo))
             {
                 throw new Exception($"[CellGame] Could not get SFO for the current executable");
             }
 
+            if (!sfo.TryGetUInt(key, out uint value))
+            {
+                Console.WriteLine($"[CellGame] CellGameGetParamInt cannot find key = {key}");
+                return CellOk;
+            }
+
+            _memoryManager.Write<BigEndian<uint>>(value_ptr, value);
+
+            Console.WriteLine($"[CellGame] CellGameGetParamInt key = {key} value = {value}");
             return CellOk;
         }
 
@@ -188,33 +184,29 @@ namespace PS3Sharp.OS.Modules
             _memoryManager.ClearVirtualMemory(bufferPtr, bufferSize);
             string key = CellGameParamId[id];
 
-            if (_fileSystemManager.TryGetCurrentSfo(out ParamSfo? sfo))
-            {
-                if (sfo.TryGetString(key, out string? value))
-                {
-                    // Add null terminator
-                    Span<byte> str = Encoding.UTF8.GetBytes($"{value}\0");
-
-                    if (str.Length > bufferSize)
-                    {
-                        str = str.Slice(0, bufferSize);
-                    }
-
-                    // Copy to ptr
-                    _memoryManager.CopyBufferToVirtualMemory(str, bufferPtr);
-
-                    Console.WriteLine($"[CellGame] CellGameGetParamString key = {key} value = {value}");
-                }
-                else
-                {
-                    throw new Exception($"[CellGame] CellGameGetParamString cannot find key = {key}");
-                }
-            }
-            else
+            if (!_fileSystemManager.TryGetCurrentSfo(out ParamSfo? sfo))
             {
                 throw new Exception($"[CellGame] Could not get SFO for the current executable");
             }
 
+            if (!sfo.TryGetString(key, out string? value))
+            {
+                Console.WriteLine($"[CellGame] CellGameGetParamString cannot find key = {key}");
+                return CellOk;
+            }
+
+            // Add null terminator
+            Span<byte> str = Encoding.UTF8.GetBytes($"{value}\0");
+
+            if (str.Length > bufferSize)
+            {
+                str = str.Slice(0, bufferSize);
+            }
+
+            // Copy to ptr
+            _memoryManager.CopyBufferToVirtualMemory(str, bufferPtr);
+
+            Console.WriteLine($"[CellGame] CellGameGetParamString key = {key} value = {value}");
             return CellOk;
         }
 
