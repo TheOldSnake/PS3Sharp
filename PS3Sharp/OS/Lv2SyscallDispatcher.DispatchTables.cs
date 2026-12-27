@@ -192,6 +192,7 @@ namespace PS3Sharp.OS
                 [NIdManager.GetNID("cellGcmSetFlip")] = CellGcmSysHandler.CellGcmSetFlip,
                 [NIdManager.GetNID("cellGcmSetPrepareFlip")] = CellGcmSysHandler.CellGcmSetPrepareFlip,
                 [NIdManager.GetNID("_cellGcmSetFlipCommand")] = CellGcmSysHandler.CellGcmSetFlip,
+                [NIdManager.GetNID("_cellGcmSetFlipCommandWithWaitLabel")] = CellGcmSysHandler.CellGcmSetFlipCommandWithWaitLabel,
 
                 [NIdManager.GetNID("cellGcmSetWaitFlip")] = CellGcmSysHandler.CellGcmSetWaitFlip,
                 [NIdManager.GetNID("cellGcmGetFlipStatus")] = CellGcmSysHandler.CellGcmGetFlipStatus,
@@ -205,6 +206,8 @@ namespace PS3Sharp.OS
                 [NIdManager.GetNID("cellGcmMapEaIoAddress")] = CellGcmSysHandler.CellGcmMapEAIOAddress,
                 [NIdManager.GetNID("cellGcmMapEaIoAddressWithFlags")] = CellGcmSysHandler.CellGcmMapEaIoAddressWithFlags,
                 [NIdManager.GetNID("cellGcmGetOffsetTable")] = CellGcmSysHandler.CellGcmGetOffsetTable,
+                [NIdManager.GetNID("cellGcmGetReportDataAddressLocation")] = CellGcmSysHandler.CellGcmGetReportDataAddressLocation,
+                [NIdManager.GetNID("cellGcmGetReportDataLocation")] = CellGcmSysHandler.CellGcmGetReportDataLocation,
                 [NIdManager.GetNID("cellGcmSetVBlankFrequency")] = CellGcmSysHandler.CellGcmSetVBlankFrequency,
                 [NIdManager.GetNID("cellGcmSetSecondVFrequency")] = CellGcmSysHandler.CellGcmSetSecondVFrequency,
                 [NIdManager.GetNID("cellGcmSetVBlankHandler")] = CellGcmSysHandler.CellGcmSetVBlankHandler,

@@ -89,6 +89,8 @@ namespace PS3Sharp.OS.Modules
         // Constants
         internal const uint RsxCallbackSysId = 0x4444;
         private const uint LabelsSize = 0x10 * 256;
+        private const uint ReportAreaSize = 2048 * 16;
+
         private const uint DefaultSegmentWordSize = 0x2000;
         private const uint CommandBufferSize = 32 * 1024;
         private const uint DefaultCommandWordSize = 0x20000;
@@ -109,6 +111,7 @@ namespace PS3Sharp.OS.Modules
         private GuestPtr<BigEndian<ulong>> _labelsPtr;
         private GuestPtr<CellGcmCtxData> _defaultCtxPtr;
         private GuestPtr<CellGcmDisplayBuffer> _displayBuffersPtr;
+        private GuestPtr<BigEndian<ulong>> _reportsPtr;
 
         // Offset table
         private CellGcmOffsetTable _offsetTable;
@@ -133,7 +136,7 @@ namespace PS3Sharp.OS.Modules
             _defaultCtxPtr = ctxPtr;
 
             // Initialize Rsx
-            GuestVoidPtr vram = _rsx.InitializeRsx(ppu, _gcmConfigPtr, _gcmCtrlPtr, _gcmCtxPtr, _labelsPtr, _displayBuffersPtr);
+            GuestVoidPtr vram = _rsx.InitializeRsx(ppu, _gcmConfigPtr, _gcmCtrlPtr, _gcmCtxPtr, _labelsPtr, _displayBuffersPtr, _reportsPtr);
 
             // Create callback code
             GuestVoidPtr callback = CreateGcmCallback();
@@ -461,6 +464,31 @@ namespace PS3Sharp.OS.Modules
             return CellOk;
         }
 
+        internal ulong CellGcmGetReportDataAddressLocation(PpuThread ppu)
+        {
+            uint index = ppu.ReadArg<uint>(Arg0);
+            uint location = ppu.ReadArg<uint>(Arg1);
+
+            if (index >= 2048)
+            {
+                throw new IndexOutOfRangeException($"[CellGcmSys] report index is out of range: {index}");
+            }
+
+            if (location == 1)
+            {
+                return _offsetTable.IOToEA(_memoryManager, 0x0E000000 + (index * 16));
+            }
+            else
+            {
+                return _reportsPtr + (index * 16);
+            }
+        }
+
+        internal ulong CellGcmGetReportDataLocation(PpuThread ppu)
+        {
+            return CellGcmGetReportDataAddressLocation(ppu);
+        }
+
         internal ulong CellGcmSetSecondVFrequency(PpuThread ppu)
         {
             // TODO
@@ -512,6 +540,11 @@ namespace PS3Sharp.OS.Modules
             return CellGcmSetFlip(ppu);
         }
 
+        internal ulong CellGcmSetFlipCommandWithWaitLabel(PpuThread ppu)
+        {
+            return CellGcmSetFlip(ppu);
+        }
+
         private void AllocateGcmMemory(PpuThread ppu)
         {
             // Allocate Gcm types
@@ -527,6 +560,9 @@ namespace PS3Sharp.OS.Modules
 
             // Allocate display buffer array
             _displayBuffersPtr = _memoryManager.Allocator.AllocateHeapMemory(_displayBufferArraySize, alignment).VirtualAddress;
+
+            // Allocate local reports area
+            _reportsPtr = _memoryManager.Allocator.AllocateHeapMemory(ReportAreaSize, alignment).VirtualAddress;
         }
 
         private void InitOffsetTable(in CellGcmConfig config)

@@ -40,6 +40,7 @@ namespace PS3Sharp.Cell.Rsx
         private GuestPtr<CellGcmCtrl> _ctrlPtr;
         private GuestPtr<BigEndian<ulong>> _labelsPtr;
         private GuestPtr<CellGcmDisplayBuffer> _displayBuffersPtr;
+        private GuestPtr<BigEndian<ulong>> _reportsPtr;
         internal CellGcmOffsetTable OffsetTable { get; set; }
         internal ManualResetEventSlim CommandBufferCompletedEvent { get; } = new(false);
 
@@ -86,7 +87,8 @@ namespace PS3Sharp.Cell.Rsx
             GuestPtr<CellGcmCtrl> ctrlPtr, 
             GuestPtr<CellGcmCtxData> ctxPtr, 
             GuestPtr<BigEndian<ulong>> labelsPointer, 
-            GuestPtr<CellGcmDisplayBuffer> displayBuffersPtr)
+            GuestPtr<CellGcmDisplayBuffer> displayBuffersPtr,
+            GuestPtr<BigEndian<ulong>> reportsPtr)
         {
             if (IsInitialized)
             {
@@ -98,6 +100,7 @@ namespace PS3Sharp.Cell.Rsx
             _ctxPtr = ctxPtr;
             _labelsPtr = labelsPointer;
             _displayBuffersPtr = displayBuffersPtr;
+            _reportsPtr = reportsPtr;
 
             // Allocate vram
             MemoryManager.MemoryBlock vram = _memoryManager.Allocator.AllocateVirtualAddress(MemoryConstants.RsxVideoMemStart, VramSize);
