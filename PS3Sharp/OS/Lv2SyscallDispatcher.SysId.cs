@@ -33,6 +33,7 @@ namespace PS3Sharp.OS
             SysSemaphoreWait = 0x05C,
             SysSemaphoreTryWait = 0x05D,
             SysSemaphorePost = 0x05E,
+            SysSemaphoreGetValue = 0x072,
 
             // sys_lwmutex
             SysLWMutexCreate = 0x05F,

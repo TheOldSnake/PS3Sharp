@@ -96,9 +96,10 @@ namespace PS3Sharp.OS
 
                 [SyscallId.SysSemaphoreCreate] = SysSemaphoreHandler.SysSemaphoreCreate,
                 [SyscallId.SysSemaphoreDestroy] = SysSemaphoreHandler.SysSemaphoreDestroy,
-                [SyscallId.SysSemaphorePost] = SysSemaphoreHandler.SysSemaphorePost,
                 [SyscallId.SysSemaphoreWait] = SysSemaphoreHandler.SysSemaphoreWait,
                 [SyscallId.SysSemaphoreTryWait] = SysSemaphoreHandler.SysSemaphoreTryWait,
+                [SyscallId.SysSemaphorePost] = SysSemaphoreHandler.SysSemaphorePost,
+                [SyscallId.SysSemaphoreGetValue] = SysSemaphoreHandler.SysSemaphoreGetValue,
 
                 [SyscallId.SysStorageOpen] = SysStorageHandler.SysStorageOpen,
                 [SyscallId.SysStorageClose] = SysStorageHandler.SysStorageClose,

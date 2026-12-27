@@ -49,7 +49,6 @@ namespace PS3Sharp.OS.Lv2
             {
                 _semaphore.Release(count);
                 return CellOk;
-
             }
             catch (SemaphoreFullException e)
             {
@@ -78,6 +77,11 @@ namespace PS3Sharp.OS.Lv2
             }
 
             return ok ? CellOk : CellETimedout;
+        }
+        
+        internal int GetValue()
+        {
+            return _semaphore.CurrentCount;
         }
 
         private bool InterruptableWait(PpuThread ppu)

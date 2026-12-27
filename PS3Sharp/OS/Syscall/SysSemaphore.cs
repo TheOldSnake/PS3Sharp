@@ -95,8 +95,25 @@ namespace PS3Sharp.OS.Syscall
                 result = CellESrch;
             }
 
-            //  Console.WriteLine($"[{ppu.ThreadName}] [SysSemaphore] SysSemaphorePost id = 0x{handle:X8} count = {count} result = {CellErrorNames[result]}");
+            // Console.WriteLine($"[{ppu.ThreadName}] [SysSemaphore] SysSemaphorePost id = 0x{handle:X8} count = {count} result = {CellErrorNames[result]}");
             return result;
+        }
+
+        internal ulong SysSemaphoreGetValue(PpuThread ppu)
+        {
+            uint handle = ppu.ReadArg<uint>(Arg0);
+            GuestPtr<BigEndian<uint>> valuePtr = ppu.ReadArg<GuestPtr<BigEndian<uint>>>(Arg1);
+
+            if (TryGetSemaphore(handle, out Lv2Semaphore? semaphore))
+            {
+                uint value = (uint)semaphore.GetValue();
+                _memoryManager.Write<BigEndian<uint>>(valuePtr, value);
+                return CellOk;
+            }
+            else
+            {
+                return CellESrch;
+            }
         }
 
         internal bool TryGetSemaphore(uint id, [NotNullWhen(true)] out Lv2Semaphore? semaphore) => _semaphores.TryGetValue(id, out semaphore);
