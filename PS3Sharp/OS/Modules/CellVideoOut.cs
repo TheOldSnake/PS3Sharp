@@ -193,7 +193,7 @@ namespace PS3Sharp.OS.Modules
             uint aspect = ppu.ReadArg<uint>(Arg2);
             uint option = ppu.ReadArg<uint>(Arg3);
 
-            Console.WriteLine($"[CellSysutil] cellVideoOutGetResolutionAvailability video_out = {video_out} resolution = {(VideoResolution)resolutionID} aspect = {aspect} option = {option}");
+            Console.WriteLine($"[CellVideoOut] cellVideoOutGetResolutionAvailability video_out = {video_out} resolution = {(VideoResolution)resolutionID} aspect = {aspect} option = {option}");
 
             return 1; //seems that 1 means resolution is available
         }
@@ -210,7 +210,7 @@ namespace PS3Sharp.OS.Modules
             VideoConfiguration = _memoryManager.Read<CellVideoOutConfiguration>(config_ptr);
 
             VideoResolution res = (VideoResolution)VideoConfiguration.ResolutionId;
-            Console.WriteLine($"[CellSysutil] cellVideoOutConfigure: Res = {res} Format = {VideoConfiguration.Format} Aspect = {VideoConfiguration.Aspect} Pitch = {VideoConfiguration.Pitch}");
+            Console.WriteLine($"[CellVideoOut] cellVideoOutConfigure: Res = {res} Format = {VideoConfiguration.Format} Aspect = {VideoConfiguration.Aspect} Pitch = {VideoConfiguration.Pitch}");
             return CellOk;
         }
 
@@ -266,7 +266,7 @@ namespace PS3Sharp.OS.Modules
             _memoryManager.Write(state_ptr, state);
 
             byte resID = state.DisplayMode.ResolutionID;
-            Console.WriteLine($"[CellSysutil] cellVideoOutGetState video_out = {video_out} state.DisplayMode.ResolutionID = {resID} deviceIndex = {deviceIndex}");
+            Console.WriteLine($"[CellVideoOut] cellVideoOutGetState video_out = {video_out} state.DisplayMode.ResolutionID = {resID} deviceIndex = {deviceIndex}");
 
             return CellOk;
         }
@@ -275,7 +275,7 @@ namespace PS3Sharp.OS.Modules
         {
             //TODO
             uint video_out = ppu.ReadArg<uint>(Arg0);
-            Console.WriteLine($"[CellSysutil] cellVideoOutGetNumberOfDevice video_out = {video_out}");
+            Console.WriteLine($"[CellVideoOut] cellVideoOutGetNumberOfDevice video_out = {video_out}");
             return 1;
         }
 
@@ -307,7 +307,7 @@ namespace PS3Sharp.OS.Modules
             info.AvailableModes[0] = displayMode;
 
             _memoryManager.Write(info_ptr, info);
-            Console.WriteLine($"[CellSysutil] cellVideoOutGetDeviceInfo");
+            Console.WriteLine($"[CellVideoOut] cellVideoOutGetDeviceInfo");
             return CellOk;
         }
     }
