@@ -47,6 +47,7 @@ namespace PS3Sharp.OS
 
                 [SyscallId.SysMemoryAllocate] = SysMemoryHandler.SysMemoryAllocate,
                 [SyscallId.SysMemoryFree] = SysMemoryHandler.SysMemoryFree,
+                [SyscallId.SysMemoryGetPageAttribute] = SysMemoryHandler.SysMemoryGetPageAttribute,
                 [SyscallId.SysMemoryGetUserMemorySize] = SysMemoryHandler.SysMemoryGetUserMemorySize,
 
                 [SyscallId.SysMMapperFreeSharedMemory] = SysMMapperHandler.SysMMapperFreeSharedMemory,

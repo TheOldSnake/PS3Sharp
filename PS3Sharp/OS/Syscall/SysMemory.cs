@@ -17,6 +17,15 @@ namespace PS3Sharp.OS.Syscall
             internal BigEndian<uint> AvailableUserMemory;
         }
 
+        [StructLayout(LayoutKind.Sequential)]
+        internal struct SysPageAttribute : IPS3Struct
+        {
+            internal BigEndian<ulong> Attribute;
+            internal BigEndian<ulong> AccessRight;
+            internal BigEndian<uint> PageSize;
+            internal BigEndian<uint> Pad;
+        }
+
         // Flags
         private const ulong SysMemoryPageSize4k = 0x100;
         private const ulong SysMemoryPageSize64k = 0x200;
@@ -83,6 +92,29 @@ namespace PS3Sharp.OS.Syscall
             _memoryManager.Write(memory_info_ptr, info);
 
             Console.WriteLine($"[SysMemory] SysMemoryGetUserMemorySize");
+            return CellOk;
+        }
+
+        internal ulong SysMemoryGetPageAttribute(PpuThread ppu)
+        {
+            GuestVoidPtr address = ppu.ReadArg<GuestVoidPtr>(Arg0);
+            GuestPtr<SysPageAttribute> attributePtr = ppu.ReadArg<GuestPtr<SysPageAttribute>>(Arg1);
+
+            bool isStack = address >> 28 == ppu.Stack >> 28;
+
+            SysPageAttribute attribute = new()
+            {
+                Attribute = 0x40000,                    // SYS_MEMORY_PROT_READ_WRITE
+                AccessRight = isStack ? 0x8U : 0xFU,    // SYS_MEMORY_ACCESS_RIGHT_PPU_THR : SYS_MEMORY_ACCESS_RIGHT_ANY
+                PageSize = isStack ? 4096u : 0x100000u,
+                Pad = 0
+            };
+
+            // TODO: Report actual page size and access right for non stack
+
+            _memoryManager.Write(attributePtr, attribute);
+
+            Console.WriteLine($"[SysMemory] SysMemoryGetPageAttribute: 0x{address:X8}");
             return CellOk;
         }
 

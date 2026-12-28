@@ -124,6 +124,7 @@ namespace PS3Sharp.OS
             SysMMapperSearchAndMap = 0x151,
             SysMemoryAllocate = 0x15C,
             SysMemoryFree = 0x15D,
+            SysMemoryGetPageAttribute = 0x15F,
             SysMemoryGetUserMemorySize = 0x160,
 
             // tty
