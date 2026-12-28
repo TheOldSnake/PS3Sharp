@@ -55,11 +55,16 @@ namespace PS3Sharp.Cell.Spu
 
         internal enum MfcCommand
         {
-            Put = 0x20,          
-            Get = 0x40,         
-            Getb = 0x41,         
-            Putllc = 0xB4,       
-            Getllar = 0xD0,      
+            Put = 0x20,
+            Get = 0x40,
+            Getb = 0x41,
+            Getf = 0x42,
+            Getl = 0x44,
+            Getlb = 0x45,
+            Getlf = 0x46,
+            Putlluc = 0xB0,
+            Putllc = 0xB4,
+            Getllar = 0xD0,
         }
 
         // Atomic stat bits for Put/Get lock-line commands
@@ -442,11 +447,22 @@ namespace PS3Sharp.Cell.Spu
 
                 case MfcCommand.Get:
                 case MfcCommand.Getb:
+                case MfcCommand.Getf:
                     Get();
+                    break;
+
+                case MfcCommand.Getl:
+                case MfcCommand.Getlb:
+                case MfcCommand.Getlf:
+                    GetL(command);
                     break;
 
                 case MfcCommand.Putllc:
                     Putllc();
+                    break;
+
+                case MfcCommand.Putlluc:
+                    Putlluc();
                     break;
 
                 case MfcCommand.Getllar:
@@ -537,6 +553,31 @@ namespace PS3Sharp.Cell.Spu
            // Console.WriteLine($"[Spu: 0x{ID:X8}] MFC Putllc: ls = 0x{_lsa:X}, eal = 0x{_eal:X} success: {success} pc = 0x{State->PC:X}");
         }
 
+        private void Putlluc()
+        {
+            // Put lock line unconditional
+            uint srcAddress = _lsa & LocalCacheLineMask;
+            uint destAddress = _eal & GlobalCacheLineMask;
+
+            unsafe
+            {
+                Span<byte> src = GetStorageSpan(srcAddress, CacheLineSize);
+                MemoryManager.CopyBufferToVirtualMemory(src, destAddress);
+                _atomicStat = AtomicStat.PutllucCompleted;
+            }
+
+            // Set LR if the address is a reserved address
+            if (srcAddress == _lastReservedAddress)
+            {
+                SetEventStat(EventStat.Lr);
+                MemoryManager.InvalidateReservations(_lastReservedAddress, CacheLineSize);
+                _lostReservationEvent.Reset();
+                _lastReservedAddress = 0;
+            }
+
+            // Console.WriteLine($"[Spu: 0x{ID:X8}] MFC Putlluc: ls = 0x{_lsa:X}, eal = 0x{_eal:X} pc = 0x{State->PC:X}");
+        }
+
         private void Getllar()
         {
             // Gets a lock line and creates a reservation
@@ -563,6 +604,12 @@ namespace PS3Sharp.Cell.Spu
             _atomicStat = AtomicStat.GetllarCompleted;
 
             // Console.WriteLine($"[Spu: 0x{ID:X8}] MFC Getllar: ls = 0x{_lsa:X}, eal = 0x{_eal:X} pc = 0x{State->PC:X}");
+        }
+
+        private void GetL(MfcCommand cmd)
+        {
+            // TODO
+            Console.WriteLine($"[Spu: 0x{ID:X8}] MFC {cmd} !");
         }
 
         private uint ReadEventStat()
