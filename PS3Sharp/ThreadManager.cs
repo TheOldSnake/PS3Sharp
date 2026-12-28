@@ -108,16 +108,16 @@ namespace PS3Sharp
             return _rsxThread;
         }
 
-        internal SpuThread CreateSpuThread(string name, uint id, uint groupID, SysSpu.SysSpuImage img, SysSpu.SysSpuThreadArgument arg, Lv2SpuThreadGroup ownerGroup)
+        internal SpuThread CreateSpuThread(string name, uint id, uint groupID, SysSpu.SysSpuImage img, SysSpu.SysSpuThreadArgument arg, Lv2SpuThreadGroup ownerGroup, SysEventFlag sysEventFlag)
         {
-            SpuThread spu = new(name, id, groupID, img, arg, _memoryManager, ownerGroup);
+            SpuThread spu = new(name, id, groupID, img, arg, _memoryManager, ownerGroup, sysEventFlag);
             _spuThreads.Add(spu);
             return spu;
         }
 
-        internal SpuThread CreateRawSpuThread(string name, uint id)
+        internal SpuThread CreateRawSpuThread(string name, uint id, SysEventFlag sysEventFlag)
         {
-            SpuThread spu = new(name, id, _memoryManager);
+            SpuThread spu = new(name, id, _memoryManager, sysEventFlag);
             _spuThreads.Add(spu);
             return spu;
         }

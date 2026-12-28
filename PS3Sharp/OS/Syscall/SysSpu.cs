@@ -89,6 +89,7 @@ namespace PS3Sharp.OS.Syscall
         private readonly MemoryManager _memoryManager;
         private readonly FileSystemManager _fileSystemManager;
         private readonly SysEvent _sysEvent;
+        private readonly SysEventFlag _sysEventFlag;
 
         private readonly SpuElfLoader _elfLoader = new();
         private readonly ConcurrentDictionary<uint, Lv2SpuThreadGroup> _spuThreadGroupes = new();
@@ -98,12 +99,13 @@ namespace PS3Sharp.OS.Syscall
 
         private SpuThread[] _rawSpuThreads = [];
 
-        internal SysSpu(ThreadManager threadManager, MemoryManager memoryManager, FileSystemManager fileSystemManager, SysEvent sysEvent)
+        internal SysSpu(ThreadManager threadManager, MemoryManager memoryManager, FileSystemManager fileSystemManager, SysEvent sysEvent, SysEventFlag sysEventFlag)
         {
             _threadManager = threadManager;
             _memoryManager = memoryManager;
             _fileSystemManager = fileSystemManager;
             _sysEvent = sysEvent;
+            _sysEventFlag = sysEventFlag;
         }
 
         internal ulong SysRawSpuCreate(PpuThread ppu)
@@ -119,7 +121,7 @@ namespace PS3Sharp.OS.Syscall
             }
 
             uint id = _memoryManager.GetHandle();
-            SpuThread spu = _threadManager.CreateRawSpuThread($"raw_spu_{index}", id);
+            SpuThread spu = _threadManager.CreateRawSpuThread($"raw_spu_{index}", id, _sysEventFlag);
             _rawSpuThreads[index] = spu;
 
             _memoryManager.Write<BigEndian<uint>>(idPtr, id);
@@ -225,7 +227,7 @@ namespace PS3Sharp.OS.Syscall
             SysSpuImage img = _memoryManager.Read<SysSpuImage>(imgPtr);
             SysSpuThreadAttribute attrib = _memoryManager.Read<SysSpuThreadAttribute>(attribPtr);
             SysSpuThreadArgument arg = _memoryManager.Read<SysSpuThreadArgument>(argPtr);
-            SpuThread spu = threadGroup.CreateSpuThread(img, attrib, arg);
+            SpuThread spu = threadGroup.CreateSpuThread(img, attrib, arg, _sysEventFlag);
 
             _memoryManager.Write<BigEndian<uint>>(idPtr, spu.ID);
 

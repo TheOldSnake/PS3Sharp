@@ -129,6 +129,7 @@ namespace PS3Sharp.Cell.Spu
         private bool _decrementerEnabled = false; // temporary
 
         private readonly Lv2SpuThreadGroup? _ownerGroup;
+        private readonly SysEventFlag _sysEventFlag;
 
         internal Task? CurrentTask { get; private set; }
         internal string ThreadName { get; }
@@ -153,7 +154,7 @@ namespace PS3Sharp.Cell.Spu
         internal ThreadStatus Status { get; private set; } = ThreadStatus.Stopped;
         internal MemoryManager MemoryManager { get; }
 
-        internal SpuThread(string name, uint id, uint groupID, SysSpu.SysSpuImage img, SysSpu.SysSpuThreadArgument arg, MemoryManager memoryManager, Lv2SpuThreadGroup ownerGroup)
+        internal SpuThread(string name, uint id, uint groupID, SysSpu.SysSpuImage img, SysSpu.SysSpuThreadArgument arg, MemoryManager memoryManager, Lv2SpuThreadGroup ownerGroup, SysEventFlag sysEventFlag)
         {
             MemoryManager = memoryManager;
             ThreadName = name;
@@ -162,14 +163,16 @@ namespace PS3Sharp.Cell.Spu
             Image = img;
             Argument = arg;
             _ownerGroup = ownerGroup;
+            _sysEventFlag = sysEventFlag;
             MemoryManager.RegisterReservationKey(ID);
         }
 
-        internal SpuThread(string name, uint id, MemoryManager memoryManager)
+        internal SpuThread(string name, uint id, MemoryManager memoryManager, SysEventFlag sysEventFlag)
         {
             MemoryManager = memoryManager;
             ThreadName = name;
             ID = id;
+            _sysEventFlag = sysEventFlag;
             MemoryManager.RegisterReservationKey(ID);
         }
 
@@ -682,25 +685,46 @@ namespace PS3Sharp.Cell.Spu
         private void WriteOutIntrMbox(uint info)
         {
             ulong code = info >> 24;
-            ulong port = code & 0x3F;
+            ulong equeuePort = code & 0x3F;
 
-            Lv2EventQueue? equeue = _ports[port];
-            ulong data0 = (info & 0xFFFFFF) | (port << 32);
-
-            if (code >= 128)
-            {
-                throw new NotImplementedException($"[Spu] todo: WriteOutIntrMbox code {code}");
-            }
+            ulong data0 = (info & 0xFFFFFF) | (equeuePort << 32);
 
             if (!_outMBox.TryTake(out uint data1))
             {
                 throw new Exception($"[Spu] unexpected WrOutIntrMbox on empty OutMbox");
             }
 
-            if (equeue == null)
+            uint eflagId = data1;
+
+            if (code < 64)
             {
-                throw new Exception($"[Spu] unexpected WrOutIntrMbox on non assigned port");
+                // sys_spu_thread_send_event
+                WriteEqueue((uint)equeuePort, data0, data1, writeMbox: true);
+            } 
+            else if (code < 128)
+            {
+                // sys_spu_thread_throw_event
+                WriteEqueue((uint)equeuePort, data0, data1, writeMbox: false);
             }
+            else if (code == 128)
+            {
+                // sys_event_flag_set_bit
+                WriteEFlag(eflagId, info, writeMbox: true);
+            }
+            else if (code == 192)
+            {
+                // sys_event_flag_set_bit_impatient
+                WriteEFlag(eflagId, info, writeMbox: false);
+            }
+            else
+            {
+                throw new NotImplementedException($"[Spu] WriteOutIntrMbox code = {code}");
+            }
+        }
+
+        private void WriteEqueue(uint port, ulong data0, ulong data1, bool writeMbox)
+        {
+            Lv2EventQueue? equeue = _ports[port] ?? throw new InvalidOperationException($"[Spu] unexpected WrOutIntrMbox on non assigned port");
 
             Lv2EventPort.SysEventData eventData = new()
             {
@@ -712,12 +736,30 @@ namespace PS3Sharp.Cell.Spu
 
             equeue.Send(eventData);
 
-            if (code < 64)
+            if (writeMbox)
             {
                 WriteInMbox(CellOk);
             }
-            
+
             Console.WriteLine($"[Spu] WriteOutIntrMbox -> equeue: 0x{equeue.Handle:X8}");
+        }
+
+        private void WriteEFlag(uint port, ulong value, bool writeMbox)
+        {
+            if (!_sysEventFlag.TryGetEventFlag(port, out Lv2EventFlag? eflag))
+            {
+                throw new Exception($"[Spu] cannot get event flag: 0x{port:X}");
+            }
+
+            ulong flag = 1u << (int)(value & 0xffffff);
+            eflag.Set(flag);
+
+            if (writeMbox)
+            {
+                WriteInMbox(CellOk);
+            }
+
+            Console.WriteLine($"[Spu] WriteOutIntrMbox -> eflag: 0x{port:X8}");
         }
 
         private void GroupExit(uint status)

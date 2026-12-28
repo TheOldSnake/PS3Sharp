@@ -98,7 +98,7 @@ namespace PS3Sharp.OS
             SysVmHandler = new(_memoryManager);
             SysUtilHandler = new(_memoryManager);
             SysPPUThreadHandler = new(_threadManager, _memoryManager);
-            SysSPUHandler = new(_threadManager, _memoryManager, fileSystemManager, SysEventHandler);
+            SysSPUHandler = new(_threadManager, _memoryManager, fileSystemManager, SysEventHandler, SysEventFlagHandler);
             SysCondHandler = new(_memoryManager, SysMutexHandler);
 
             // Initialize all module handlers

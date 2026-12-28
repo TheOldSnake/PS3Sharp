@@ -1,6 +1,7 @@
 using PS3Sharp.Cell.Spu;
 using PS3Sharp.Common;
 using PS3Sharp.GuestMemory;
+using PS3Sharp.OS.Syscall;
 using static PS3Sharp.OS.Syscall.SysSpu;
 
 namespace PS3Sharp.OS.Lv2
@@ -45,7 +46,7 @@ namespace PS3Sharp.OS.Lv2
             }
         }
 
-        internal SpuThread CreateSpuThread(SysSpuImage img, SysSpuThreadAttribute attribute, SysSpuThreadArgument arg)
+        internal SpuThread CreateSpuThread(SysSpuImage img, SysSpuThreadAttribute attribute, SysSpuThreadArgument arg, SysEventFlag sysEventFlag)
         {
             using (_groupLock.EnterScope())
             {
@@ -55,7 +56,7 @@ namespace PS3Sharp.OS.Lv2
                 GuestVoidPtr name_ptr = attribute.NamePtr;
                 string thread_name = name_ptr.IsNullPtr ? "Unnamed-SPU" : _memoryManager.ReadString(name_ptr);
 
-                SpuThread spu = _threadManager.CreateSpuThread(thread_name, id, Handle, img, arg, this);
+                SpuThread spu = _threadManager.CreateSpuThread(thread_name, id, Handle, img, arg, this, sysEventFlag);
                 _spuThreads.Add(spu);
 
                 return spu;
