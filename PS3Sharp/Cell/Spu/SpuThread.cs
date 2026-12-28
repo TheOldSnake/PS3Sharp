@@ -28,7 +28,7 @@ namespace PS3Sharp.Cell.Spu
             internal byte Sb;                // Stall-and-notify bit
             internal byte Pad;
             internal BigEndian<ushort> Size; // Transfer size
-            internal BigEndian<uint> Ea;     // Destination
+            internal BigEndian<uint> Ea;     // Destination/source in main memory
         }
 
         internal enum ThreadStatus
@@ -679,7 +679,10 @@ namespace PS3Sharp.Cell.Spu
                 // Avance entry ptr
                 currentEntryPtr += entrySize;
 
-                // TODO
+                // TODO:
+                // Preserve the state of the command
+                // Set the stall stat flag
+                // Somehow wait for a notification event, then continue the transfer
                 if ((entry.Sb & 0x80) != 0)
                 {
                     Console.WriteLine($"[Spu] ignored stall-and-notify");
