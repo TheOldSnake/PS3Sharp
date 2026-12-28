@@ -5,6 +5,7 @@ using PS3Sharp.HostMemory;
 using PS3Sharp.OS.Lv2;
 using PS3Sharp.OS.Syscall;
 using System.Collections.Concurrent;
+using System.Net;
 using System.Runtime.CompilerServices;
 using System.Runtime.InteropServices;
 using static PS3Sharp.Cell.ErrorCode;
@@ -19,6 +20,15 @@ namespace PS3Sharp.Cell.Spu
         {
             internal uint PC;
             internal SpuRegisterArray GPR;
+        }
+
+        [StructLayout(LayoutKind.Sequential)]
+        internal struct MfcListEntry : IPS3Struct
+        {
+            internal byte Sb;                // Stall-and-notify bit
+            internal byte Pad;
+            internal BigEndian<ushort> Size; // Transfer size
+            internal BigEndian<uint> Ea;     // Destination
         }
 
         internal enum ThreadStatus
@@ -57,6 +67,9 @@ namespace PS3Sharp.Cell.Spu
         {
             Put = 0x20,
             Putf = 0x22,
+            Putl = 0x24,
+            Putlb = 0x25,
+            Putlf = 0x26,
             Get = 0x40,
             Getb = 0x41,
             Getf = 0x42,
@@ -450,6 +463,12 @@ namespace PS3Sharp.Cell.Spu
                     Put();
                     break;
 
+                case MfcCommand.Putl:
+                case MfcCommand.Putlb:
+                case MfcCommand.Putlf:
+                    Putl();
+                    break;
+
                 case MfcCommand.Get:
                 case MfcCommand.Getb:
                 case MfcCommand.Getf:
@@ -459,7 +478,7 @@ namespace PS3Sharp.Cell.Spu
                 case MfcCommand.Getl:
                 case MfcCommand.Getlb:
                 case MfcCommand.Getlf:
-                    GetL(command);
+                    Getl();
                     break;
 
                 case MfcCommand.Putllc:
@@ -611,10 +630,61 @@ namespace PS3Sharp.Cell.Spu
             // Console.WriteLine($"[Spu: 0x{ID:X8}] MFC Getllar: ls = 0x{_lsa:X}, eal = 0x{_eal:X} pc = 0x{State->PC:X}");
         }
 
-        private void GetL(MfcCommand cmd)
+        private void Getl()
         {
-            // TODO
-            Console.WriteLine($"[Spu: 0x{ID:X8}] MFC {cmd} !");
+            HandleListTransfer(toLs: true);
+        }
+
+        private void Putl()
+        {
+            HandleListTransfer(toLs: false);
+        }
+
+        private void HandleListTransfer(bool toLs)
+        {
+            // The basic idea is that each list entry is a transfer
+            // which allows to/from copy contiguous area of local storage to/from discontinuous areas 
+            // in the effective address space.
+
+            uint entrySize = (uint)Unsafe.SizeOf<MfcListEntry>();
+            uint count = _transferSize / entrySize;
+            uint currentEntryPtr = _eal;
+
+            for (uint i = 0; i < count; i++)
+            {
+                // Read entry
+                MfcListEntry entry = ReadStorage<MfcListEntry>(currentEntryPtr);
+
+                // Transfer "size" between _lsa and ea
+                int size = entry.Size & 0x7FFF;
+                uint ea = entry.Ea;
+                uint ls = _lsa + (ea & 0xF);
+
+                Span<byte> buffer = GetStorageSpan(ls, size);
+
+                if (toLs)
+                {
+                    // ea -> ls
+                    MemoryManager.CopyBufferFromVirtualMemory(ea, buffer);
+                }
+                else
+                {
+                    // ls -> ea
+                    MemoryManager.CopyBufferToVirtualMemory(buffer, ea);
+                }
+
+                // Advance and align _lsa
+                _lsa += Utility.Align((uint)size, 16);
+
+                // Avance entry ptr
+                currentEntryPtr += entrySize;
+
+                // TODO
+                if ((entry.Sb & 0x80) != 0)
+                {
+                    Console.WriteLine($"[Spu] ignored stall-and-notify");
+                }
+            }
         }
 
         private uint ReadEventStat()
