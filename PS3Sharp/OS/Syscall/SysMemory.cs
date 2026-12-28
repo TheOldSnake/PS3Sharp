@@ -106,7 +106,7 @@ namespace PS3Sharp.OS.Syscall
             {
                 Attribute = 0x40000,                    // SYS_MEMORY_PROT_READ_WRITE
                 AccessRight = isStack ? 0x8U : 0xFU,    // SYS_MEMORY_ACCESS_RIGHT_PPU_THR : SYS_MEMORY_ACCESS_RIGHT_ANY
-                PageSize = isStack ? 4096u : 0x100000u,
+                PageSize = isStack ? 4096U : 0x100000U,
                 Pad = 0
             };
 
