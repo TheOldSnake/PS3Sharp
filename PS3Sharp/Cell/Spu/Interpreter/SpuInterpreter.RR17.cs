@@ -1929,6 +1929,28 @@ namespace PS3Sharp.Cell.Spu.Interpreter
             }
         }
 
+        private static void Fa(SpuThread spu, SpuInstruction instruction)
+        {
+            // Floating Add
+            int ra = instruction.Ra;
+            int rb = instruction.Rb;
+            int rt = instruction.RtLo;
+
+            unsafe
+            {
+                SpuState* state = spu.State;
+                Span<float> raLanes = state->GPR[ra].Floats;
+                Span<float> rbLanes = state->GPR[rb].Floats;
+                Span<float> rtLanes = state->GPR[rt].Floats;
+
+                Vector128<float> va = Vector128.Create(raLanes);
+                Vector128<float> vb = Vector128.Create(rbLanes);
+                Vector128<float> result = va + vb;
+
+                result.CopyTo(rtLanes);
+            }
+        }
+
         private static void Fm(SpuThread spu, SpuInstruction instruction)
         {
             // Floating Multiply
@@ -2212,6 +2234,28 @@ namespace PS3Sharp.Cell.Spu.Interpreter
                 Vector128<int> va = Vector128.Create(raLanes);
                 Vector128<int> vb = Vector128.Create(rbLanes);
                 Vector128<int> result = Vector128.Equals(va, vb);
+
+                result.CopyTo(rtLanes);
+            }
+        }
+
+        private static void Fceq(SpuThread spu, SpuInstruction instruction)
+        {
+            // Floating Compare Equal
+            int ra = instruction.Ra;
+            int rb = instruction.Rb;
+            int rt = instruction.RtLo;
+
+            unsafe
+            {
+                SpuState* state = spu.State;
+                Span<float> raLanes = state->GPR[ra].Floats;
+                Span<float> rbLanes = state->GPR[rb].Floats;
+                Span<float> rtLanes = state->GPR[rt].Floats;
+
+                Vector128<float> va = Vector128.Create(raLanes);
+                Vector128<float> vb = Vector128.Create(rbLanes);
+                Vector128<float> result = Vector128.Equals(va, vb);
 
                 result.CopyTo(rtLanes);
             }

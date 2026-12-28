@@ -381,6 +381,10 @@
                     Fcgt(spu, instruction);
                     break;
 
+                case RR17.Fa:
+                    Fa(spu, instruction);
+                    break;
+
                 case RR17.Fm:
                     Fm(spu, instruction);
                     break;
@@ -431,6 +435,10 @@
 
                 case RR17.Ceq:
                     Ceq(spu, instruction);
+                    break;
+
+                case RR17.Fceq:
+                    Fceq(spu, instruction);
                     break;
 
                 case RR17.Mpy:
