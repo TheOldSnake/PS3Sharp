@@ -54,23 +54,20 @@ namespace PS3Sharp.OS.Syscall
 
             //Console.WriteLine($"[{ppu.ThreadName}] sys_event_flag_wait id = 0x{id:X8} mode = 0x{mode:X8} bp = 0x{bitPattern:X8}");
 
-            if (TryGetEventFlag(id, out Lv2EventFlag? eventFlag))
-            {
-                ulong errorCode = eventFlag.Wait(ppu, (SysEventFlagMode)mode, bitPattern, usTimeout, out ulong result);
-
-                //Console.WriteLine($"[{ppu.ThreadName}] sys_event_flag_wait: woke up - returned: 0x{result:X8}");
-
-                if (errorCode == CellOk)
-                {
-                    _memoryManager.Write<BigEndian<ulong>>(resultPtr, result);
-                }
-
-                return errorCode;
-            }
-            else
+            if (!TryGetEventFlag(id, out Lv2EventFlag? eventFlag))
             {
                 return CellESrch;
             }
+
+            ulong errorCode = eventFlag.Wait(ppu, (SysEventFlagMode)mode, bitPattern, usTimeout, out ulong result);
+
+            // is getting null supposed to happen?
+            if (errorCode == CellOk && !resultPtr.IsNullPtr)
+            {
+                _memoryManager.Write<BigEndian<ulong>>(resultPtr, result);
+            }
+
+            return errorCode;
         }
 
         internal ulong SysEventFlagSet(PpuThread ppu)
@@ -80,14 +77,12 @@ namespace PS3Sharp.OS.Syscall
 
             //Console.WriteLine($"[{ppu.ThreadName}] sys_event_flag_set id = 0x{id:X} bp = 0x{bitPattern:X8}");
 
-            if (TryGetEventFlag(id, out Lv2EventFlag? eventFlag))
-            {
-                eventFlag.Set(bitPattern);
-            }
-            else
+            if (!TryGetEventFlag(id, out Lv2EventFlag? eventFlag))
             {
                 return CellESrch;
             }
+
+            eventFlag.Set(bitPattern);
 
             return CellOk;
         }
@@ -99,14 +94,12 @@ namespace PS3Sharp.OS.Syscall
 
             //Console.WriteLine($"[{ppu.ThreadName}] sys_event_flag_clear id = 0x{id:X} bp = 0x{bitPattern:X8}");
 
-            if (TryGetEventFlag(id, out Lv2EventFlag? eventFlag))
-            {
-                eventFlag.Clear(bitPattern);
-            }
-            else
+            if (!TryGetEventFlag(id, out Lv2EventFlag? eventFlag))
             {
                 return CellESrch;
             }
+
+            eventFlag.Clear(bitPattern);
 
             return CellOk;
         }
