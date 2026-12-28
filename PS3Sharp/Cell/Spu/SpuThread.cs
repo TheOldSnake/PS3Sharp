@@ -643,24 +643,24 @@ namespace PS3Sharp.Cell.Spu
         private void HandleListTransfer(bool toLs)
         {
             // The basic idea is that each list entry is a transfer
-            // which allows to/from copy contiguous area of local storage to/from discontinuous areas 
+            // which allows to copy contiguous area of local storage to/from discontinuous areas 
             // in the effective address space.
 
             uint entrySize = (uint)Unsafe.SizeOf<MfcListEntry>();
             uint count = _transferSize / entrySize;
             uint currentEntryPtr = _eal;
+            uint ls = _lsa & 0x3FFF0;
 
             for (uint i = 0; i < count; i++)
             {
                 // Read entry
                 MfcListEntry entry = ReadStorage<MfcListEntry>(currentEntryPtr);
 
-                // Transfer "size" between _lsa and ea
+                // Transfer "size" between ls and ea
                 int size = entry.Size & 0x7FFF;
                 uint ea = entry.Ea;
-                uint ls = _lsa + (ea & 0xF);
 
-                Span<byte> buffer = GetStorageSpan(ls, size);
+                Span<byte> buffer = GetStorageSpan(ls + (ea & 0xF), size);
 
                 if (toLs)
                 {
@@ -673,8 +673,8 @@ namespace PS3Sharp.Cell.Spu
                     MemoryManager.CopyBufferToVirtualMemory(buffer, ea);
                 }
 
-                // Advance and align _lsa
-                _lsa += Utility.Align((uint)size, 16);
+                // Advance and align ls
+                ls += Utility.Align((uint)size, 16);
 
                 // Avance entry ptr
                 currentEntryPtr += entrySize;
