@@ -56,6 +56,7 @@ namespace PS3Sharp.Cell.Spu
         internal enum MfcCommand
         {
             Put = 0x20,
+            Putf = 0x22,
             Get = 0x40,
             Getb = 0x41,
             Getf = 0x42,
@@ -442,6 +443,7 @@ namespace PS3Sharp.Cell.Spu
             switch (command)
             {
                 case MfcCommand.Put:
+                case MfcCommand.Putf:
                     Put();
                     break;
 
