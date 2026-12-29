@@ -293,7 +293,7 @@ namespace PS3Sharp.Prx
                     uint address = _memoryManager.Read<BigEndian<uint>>(address_table + offset);
 
                     string functionName = NIdManager.NIDList.GetValueOrDefault(nid, "unknown_function");
-                    modulePatcher.PatchModuleCallHLE(moduleName, functionName, nid, address, memoryManager);
+                    modulePatcher.PatchModuleCall(moduleName, functionName, nid, address, memoryManager);
 
                     //Console.WriteLine($"[{libname}] import at address: 0x{address:X8} function: {functionName}");
                 }

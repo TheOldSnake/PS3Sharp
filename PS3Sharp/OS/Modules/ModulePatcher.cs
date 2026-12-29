@@ -49,30 +49,51 @@ namespace PS3Sharp.OS.Modules
         }
 
         internal const ushort ModuleCallSysId = 0x7C7C;
-
+        internal const uint ModuleCallLev = 0x24;
+        internal const uint ModuleCallLevMask = 0xFE;
         private readonly List<ModuleStubInfo> Stubs = [];
 
-        // For main elf
-        internal void HandleMainElfImports(BinaryReader reader, ElfHeader64 mainHeader, MemoryManager memoryManager, ElfLoader elfLoader)
+        internal static bool IsModuleCallLinking(uint lev) => (lev & 1) != 0;
+
+        internal void PatchModuleCall(string moduleName, string functionName, uint nid, uint stubCodeAddress, MemoryManager memoryManager)
         {
-            if (TryFindProgram(reader, ref mainHeader, ElfDefinitions.PrxParam, out ProgramHeader64 prxProgram))
-            {
-                ulong offs = prxProgram.p_offset;
-                PrxParam prx = ReadElfStruct<PrxParam>(reader, (long)offs);
-
-                uint sizeOfStubHeader = (uint)Unsafe.SizeOf<PrxStubHeader>();
-                uint spanLength = (prx.LibsSubEnd - prx.LibStubStart) / sizeOfStubHeader;
-
-                ReadOnlySpan<PrxStubHeader> moduleStubs = memoryManager.ReadArray<PrxStubHeader>(prx.LibStubStart, (int)spanLength);
-                ImportModules(moduleStubs, memoryManager);
-            }
-            else
-            {
-                Console.WriteLine($"[ModulePatcher] Can't find PRX_PARAM program");
-            }
+            uint patchAddress = WriteStub(stubCodeAddress, memoryManager, out bool isLinking);
+            ModuleStubInfo stubInfo = new(moduleName, functionName, nid, stubCodeAddress, patchAddress, isLinking);
+            Stubs.Add(stubInfo);
         }
 
-        internal void ImportModules(ReadOnlySpan<PrxStubHeader> moduleStubs, MemoryManager memoryManager)
+        internal void HandleMainElfImports(BinaryReader reader, ElfHeader64 mainHeader, MemoryManager memoryManager, ElfLoader elfLoader)
+        {
+            if (!TryFindProgram(reader, ref mainHeader, ElfDefinitions.PrxParam, out ProgramHeader64 prxProgram))
+            {
+                Console.WriteLine($"[ModulePatcher] Can't find PRX_PARAM program");
+                return;
+            }
+
+            ulong offs = prxProgram.p_offset;
+            PrxParam prx = ReadElfStruct<PrxParam>(reader, (long)offs);
+
+            uint sizeOfStubHeader = (uint)Unsafe.SizeOf<PrxStubHeader>();
+            uint spanLength = (prx.LibsSubEnd - prx.LibStubStart) / sizeOfStubHeader;
+
+            ReadOnlySpan<PrxStubHeader> moduleStubs = memoryManager.ReadArray<PrxStubHeader>(prx.LibStubStart, (int)spanLength);
+            ImportModules(moduleStubs, memoryManager);
+        }
+
+        internal ModuleStubInfo GetModuleInfo(uint stubAddress)
+        {
+            foreach (ModuleStubInfo info in Stubs)
+            {
+                if (info.PatchAddress == stubAddress)
+                {
+                    return info;
+                }
+            }
+
+            throw new InvalidOperationException($"Cannot find module at stub {stubAddress:X8}");
+        }
+
+        private void ImportModules(ReadOnlySpan<PrxStubHeader> moduleStubs, MemoryManager memoryManager)
         {
             int length = moduleStubs.Length;
 
@@ -82,115 +103,95 @@ namespace PS3Sharp.OS.Modules
                 string moduleName = memoryManager.ReadString(moduleStub.SModuleName);
                 Console.WriteLine($"Module Import: {moduleName}");
 
-                Span<BigEndian<uint>> nids = memoryManager.ReadArray<BigEndian<uint>>(moduleStub.SNid, moduleStub.SImports);
-                Span<BigEndian<uint>> stubCodeAddresses = memoryManager.ReadArray<BigEndian<uint>>(moduleStub.SText, moduleStub.SImports);
+                ReadOnlySpan<BigEndian<uint>> nids = memoryManager.ReadArray<BigEndian<uint>>(moduleStub.SNid, moduleStub.SImports);
+                ReadOnlySpan<BigEndian<uint>> stubCodeAddresses = memoryManager.ReadArray<BigEndian<uint>>(moduleStub.SText, moduleStub.SImports);
                 ImportFunctions(moduleName, nids, stubCodeAddresses, memoryManager);
             }
         }
 
-        internal void ImportFunctions(string moduleName, Span<BigEndian<uint>> nids, Span<BigEndian<uint>> stubCodeAddresses, MemoryManager memoryManager)
+        private void ImportFunctions(string moduleName, ReadOnlySpan<BigEndian<uint>> nids, ReadOnlySpan<BigEndian<uint>> stubCodeAddresses, MemoryManager memoryManager)
         {
             if (nids.Length != stubCodeAddresses.Length)
             {
-                throw new Exception();
+                // Should never happen
+                throw new InvalidOperationException("nids.Length != stubCodeAddresses.Length");
             }
 
             int length = nids.Length;
 
-            unsafe
+            for (int i = 0; i < length; i++)
             {
-                for (int i = 0; i < length; i++)
-                {
-                    uint nid = nids[i];
-                    uint stubCodeAddress = stubCodeAddresses[i];
+                uint nid = nids[i];
+                uint stubCodeAddress = stubCodeAddresses[i];
 
-                    string functionName = NIdManager.NIDList.GetValueOrDefault(nid, "unknown_function");
-                    PatchModuleCallHLE(moduleName, functionName, nid, stubCodeAddress, memoryManager);
+                string functionName = NIdManager.NIDList.GetValueOrDefault(nid, "unknown_function");
+                PatchModuleCall(moduleName, functionName, nid, stubCodeAddress, memoryManager);
 
-                    Console.WriteLine("Main ELF Function Import: {0,-30} stub at 0x{1,8:X8}", functionName, stubCodeAddress);
-                }
+                Console.WriteLine("Main ELF Function Import: {0,-30} stub at 0x{1,8:X8}", functionName, stubCodeAddress);
             }
         }
 
-        internal void PatchModuleCallHLE(string moduleName, string functionName, uint nid, uint stubCodeAddress, MemoryManager memoryManager)
+        private static uint WriteStub(uint stubAddress, MemoryManager memoryManager, out bool isLinking)
         {
-            ModuleStubInfo stubInfo = new(moduleName, functionName, nid, stubCodeAddress)
+            // Find the jump instruction address
+            uint jumpAddress = FindBctr(stubAddress, memoryManager, out isLinking);
+
+            // Replace the jump with a syscall with special lev, the lev also indicates whether the call is linking or not
+            // According to the docs, lev values greater than 1 are reserved, so this should be safe
+            //
+            // Also append a blr instruction after the syscall if the call is not linking
+            // to return to the original caller and not the stub
+
+            uint lev = ModuleCallLev | (isLinking ? 1U : 0U);
+            uint sc = 0x44000002 | (lev << 5);
+            uint blr = 0x4E800020;
+
+            if (isLinking)
             {
-                PatchStartAddress = WriteHLEStub(stubCodeAddress, memoryManager)
-            };
-
-            Stubs.Add(stubInfo);
-        }
-
-        private uint WriteHLEStub(uint stubAddress, MemoryManager memoryManager)
-        {
-            //The module call does some small setup (like writing r2 to the stack) then does:
-            //lwz r0,0x0(r12)
-            //lwz r2,0x4(r12)
-            //mtspr CTR,r0
-            //bctr or bctrl 
-            //if the jump is bctr, we need to add our blr
-
-            //We need to run the setup code first, so we write our patch at the lwz that overwrites r0 or r2
-            //this is because the caller might try to restore r2 and if the setup code did not run, it will read garbage/zeroes
-
-            //Find lwz r2
-            int count = 0;
-            PpuInstruction instruction = new() { Raw = memoryManager.Read<BigEndian<uint>>(stubAddress) };
-            while (true)
-            {
-                if (instruction.Op == Op.Lwz && instruction.Rt == 2)
-                {
-                    break;
-                }
-
-                stubAddress += 4;
-                count++;
-                instruction.Raw = memoryManager.Read<BigEndian<uint>>(stubAddress);
-
-                if (count > 64)
-                {
-                    throw new Exception($"Can't find lwz r2");
-                }
-            }
-
-            //Check which type the branch is
-            bool isBctr = false;
-            instruction.Raw = memoryManager.Read<BigEndian<uint>>(stubAddress + 8);
-            if (instruction.Op == Op.G13 && instruction.G13 == G13.Bcctr)
-            {
-                isBctr = (instruction.Raw & 1) == 0;
+                memoryManager.Write<BigEndian<uint>>(jumpAddress, sc);
+                return jumpAddress;
             }
             else
             {
-                throw new Exception($"Can't find bctr/bctrl");
+                memoryManager.Write<BigEndian<uint>>(jumpAddress - 4, sc);
+                memoryManager.Write<BigEndian<uint>>(jumpAddress, blr);
+                return jumpAddress - 4;
             }
-
-            //Write the patch
-            const uint Li = 0x39600000 | ModuleCallSysId;    //li r11, ModuleCallSysID
-            const uint Sc = 0x44000002;                      //syscall
-            const uint Blr = 0x4e800020;                     //return
-            const uint Nop = 0x60000000;                     //nop
-
-            memoryManager.Write<BigEndian<uint>>(stubAddress + 0, Li);                 //instead of lwz r2
-            memoryManager.Write<BigEndian<uint>>(stubAddress + 4, Sc);                 //instead of mtspr CTR,r0
-            memoryManager.Write<BigEndian<uint>>(stubAddress + 8, isBctr ? Blr : Nop);  //instead of bctr / bctrl 
-
-            //Return the address where the patch starts
-            return stubAddress;
         }
 
-        internal ModuleStubInfo GetModuleInfo(uint stubAddress)
-        { //takes the address of li r11, ModuleCallSysID
-            for (int i = 0; i < Stubs.Count; i++)
+        private static uint FindBctr(uint address, MemoryManager memoryManager, out bool isLinking)
+        {
+            // Find bctr or bctrl (there may be other types)
+            // We check a maximum of 32 instructions - a typical module call is around 8 instructions
+
+            uint currentAddress = address;
+
+            for (int i = 0; i < 32; i++)
             {
-                if (Stubs[i].PatchStartAddress == stubAddress)
+                PpuInstruction instruction = new()
                 {
-                    return Stubs[i];
+                    Raw = memoryManager.Read<BigEndian<uint>>(currentAddress),
+                };
+
+                if (instruction.Op == Op.G13 && instruction.G13 == G13.Bcctr)
+                {
+                    // Set whether it is linking
+                    isLinking = (instruction.Raw & 1) != 0;
+                    return currentAddress;
                 }
+                else if (instruction.Op == Op.Branch) // TODO: regular branch?
+                {
+                    throw new NotImplementedException($"[ModulePatcher] Br");
+                }
+                else if (instruction.Op == Op.Sc)   // TODO: already patched?
+                {
+                    throw new NotImplementedException($"[ModulePatcher] Sc");
+                }
+
+                currentAddress += 4;
             }
 
-            throw new Exception($"Cannot find module at stub {stubAddress:X8}");
+            throw new InvalidOperationException($"[ModulePatcher] Can't find Bctr!");
         }
 
         private PrxParam ReadPRXParam(BinaryReader reader)

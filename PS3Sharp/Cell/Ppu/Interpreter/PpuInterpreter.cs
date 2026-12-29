@@ -59,7 +59,6 @@ namespace PS3Sharp.Cell.Ppu.Interpreter
 
             //CrashAt(ppu, address: 0x0060b5b8, printRegisters: true, printTrace: false, dumpMemory: true);
 
-
             PpuInstruction instruction;
             instruction.Raw = ppu.MemoryManager.ReadPPUInstruction(ppu.State->PC);
 
@@ -1546,6 +1545,22 @@ namespace PS3Sharp.Cell.Ppu.Interpreter
             if (instruction.Rc == 1)
             {
                 UpdateCRRegister(ppu.Gpr[instruction.Ra].Value64, 0, PpuThread.CrNumber.CR0, ppu);  // Unsigned compare
+            }
+        }
+
+        internal static void ModuleJump(PpuThread ppu, GuestVoidPtr ptr_to_pc, bool setLr)
+        {
+            uint oldPc = ppu.State->PC;
+
+            // Set PC
+            ppu.State->PC = ppu.MemoryManager.Read<BigEndian<uint>>(ptr_to_pc);
+
+            // Set TOC
+            ppu.Gpr[2].Value64 = ppu.MemoryManager.Read<BigEndian<uint>>(ptr_to_pc + 4);
+
+            if (setLr)
+            {
+                ppu.State->LR = oldPc;
             }
         }
 

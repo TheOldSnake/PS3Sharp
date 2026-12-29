@@ -7,7 +7,6 @@ using PS3Sharp.OS.Syscall;
 using System.Runtime.CompilerServices;
 using System.Runtime.InteropServices;
 using System.Text;
-using static PS3Sharp.Cell.Arguments;
 using static PS3Sharp.GuestMemory.MemoryManager;
 
 namespace PS3Sharp.Cell.Ppu
@@ -136,10 +135,12 @@ namespace PS3Sharp.Cell.Ppu
         }
 
         internal uint GetPC() => State->PC;
-
         internal uint GetLR() => State->LR;
-
-        internal void Return(ulong result) => Gpr[Arg0].Value64 = result;
+        internal void SetLR(uint value) => State->LR = value;
+        internal void SetPC(uint value) => State->PC = value;
+        internal void SetToc(ulong value) => State->Gpr[2].Value64 = value;
+        internal void SetReturnRegister(ulong value) => State->Gpr[3].Value64 = value;
+        internal void SetCtr(ulong value) => State->Ctr = value;
 
         internal T ReadArg<T>(uint index) where T : unmanaged
         {
