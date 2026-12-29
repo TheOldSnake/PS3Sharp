@@ -1548,22 +1548,6 @@ namespace PS3Sharp.Cell.Ppu.Interpreter
             }
         }
 
-        internal static void ModuleJump(PpuThread ppu, GuestVoidPtr ptr_to_pc, bool setLr)
-        {
-            uint oldPc = ppu.State->PC;
-
-            // Set PC
-            ppu.State->PC = ppu.MemoryManager.Read<BigEndian<uint>>(ptr_to_pc);
-
-            // Set TOC
-            ppu.Gpr[2].Value64 = ppu.MemoryManager.Read<BigEndian<uint>>(ptr_to_pc + 4);
-
-            if (setLr)
-            {
-                ppu.State->LR = oldPc;
-            }
-        }
-
         //Execute a function from a function pointer
         internal static ulong ExecuteFunction(PpuThread ppu, GuestVoidPtr ptr_to_pc, bool toc, ReadOnlySpan<ulong> args)
         {
