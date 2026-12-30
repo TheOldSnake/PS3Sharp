@@ -312,6 +312,10 @@ namespace PS3Sharp.OS.Syscall
                     value = (uint)ParentalLevel.CellSysutilGameParentalOff;
                     break;
 
+                case SystemParam.CellSysUtilSystemParamIdGameParentalLevel0Restrict:
+                    value = 0;
+                    break;
+
                 case SystemParam.CellSysUtilSystemParamIdCurrentUserHasNpAccount:
                     value = 0;
                     break;
