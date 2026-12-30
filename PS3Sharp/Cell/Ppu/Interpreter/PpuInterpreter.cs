@@ -60,7 +60,7 @@ namespace PS3Sharp.Cell.Ppu.Interpreter
             //CrashAt(ppu, address: 0x0060b5b8, printRegisters: true, printTrace: false, dumpMemory: true);
 
             PpuInstruction instruction;
-            instruction.Raw = ppu.MemoryManager.ReadPPUInstruction(ppu.State->PC);
+            instruction.Raw = ppu.MemoryManager.Read<BigEndian<uint>>(ppu.State->PC);
 
             ppu.AddTrace(ppu.State->PC, instruction);
 

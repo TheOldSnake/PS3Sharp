@@ -1,3 +1,4 @@
+using PS3Sharp.Common;
 using PS3Sharp.GuestMemory;
 
 namespace PS3Sharp.Cell.Ppu.Recompiler.IR
@@ -20,7 +21,7 @@ namespace PS3Sharp.Cell.Ppu.Recompiler.IR
             {
                 instruction = new PpuInstruction
                 {
-                    Raw = memoryManager.ReadPPUInstruction(_irContext.CurrentPC)
+                    Raw = memoryManager.Read<BigEndian<uint>>(_irContext.CurrentPC)
                 };
 
                 _irContext.CurrentPC += 4;
