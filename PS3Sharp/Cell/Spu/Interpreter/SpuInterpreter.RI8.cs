@@ -15,6 +15,7 @@ namespace PS3Sharp.Cell.Spu.Interpreter
 
             unsafe
             {
+                // SAFETY: The native SpuState memory remains valid for the lifetime of the SpuThread.
                 SpuState* state = spu.State;
                 Span<float> raLanes = state->GPR[ra].Floats;
                 Span<int> rtLanes = state->GPR[rt].Ints;
@@ -41,6 +42,7 @@ namespace PS3Sharp.Cell.Spu.Interpreter
 
             unsafe
             {
+                // SAFETY: The native SpuState memory remains valid for the lifetime of the SpuThread.
                 SpuState* state = spu.State;
                 Span<float> raLanes = state->GPR[ra].Floats;
                 Span<uint> rtLanes = state->GPR[rt].UInts;
@@ -67,6 +69,7 @@ namespace PS3Sharp.Cell.Spu.Interpreter
 
             unsafe
             {
+                // SAFETY: The native SpuState memory remains valid for the lifetime of the SpuThread.
                 SpuState* state = spu.State;
                 Span<int> raLanes = state->GPR[ra].Ints;
                 Span<float> rtLanes = state->GPR[rt].Floats;
@@ -87,6 +90,7 @@ namespace PS3Sharp.Cell.Spu.Interpreter
 
             unsafe
             {
+                // SAFETY: The native SpuState memory remains valid for the lifetime of the SpuThread.
                 SpuState* state = spu.State;
                 Span<uint> raLanes = state->GPR[ra].UInts;
                 Span<float> rtLanes = state->GPR[rt].Floats;

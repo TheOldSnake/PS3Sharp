@@ -14,6 +14,7 @@ namespace PS3Sharp.Cell.Spu.Interpreter
 
             unsafe
             {
+                // SAFETY: The native SpuState memory remains valid for the lifetime of the SpuThread.
                 SpuState* state = spu.State;
                 Span<int> rtLanes = state->GPR[rt].Ints;
                 Vector128<int> vi = Vector128.Create(i18);

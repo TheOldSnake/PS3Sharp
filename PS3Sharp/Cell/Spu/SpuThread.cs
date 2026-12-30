@@ -5,7 +5,6 @@ using PS3Sharp.HostMemory;
 using PS3Sharp.OS.Lv2;
 using PS3Sharp.OS.Syscall;
 using System.Collections.Concurrent;
-using System.Net;
 using System.Runtime.CompilerServices;
 using System.Runtime.InteropServices;
 using static PS3Sharp.Cell.ErrorCode;
@@ -106,6 +105,10 @@ namespace PS3Sharp.Cell.Spu
             Ms = 1 << 12,   // Multisource synchronization event 
         }
 
+        // Size of local storage
+        internal const int LocalStorageSize = 256 * 1024;
+        internal const int LocalStorageMask = LocalStorageSize - 1;
+
         // Size of SPU cache line in bytes
         internal const int CacheLineSize = 128;
         internal const uint GlobalCacheLineMask = 0xFFFFFF80;
@@ -144,6 +147,10 @@ namespace PS3Sharp.Cell.Spu
         private readonly Lv2SpuThreadGroup? _ownerGroup;
         private readonly SysEventFlag _sysEventFlag;
 
+        // Allocate native state and local storage
+        private readonly NativeMemoryHandle<SpuState> _stateHandle = new((nuint)sizeof(SpuState));
+        private readonly NativeMemoryHandle<byte> _lsHandle = new(LocalStorageSize);
+
         internal Task? CurrentTask { get; private set; }
         internal string ThreadName { get; }
         internal uint ID { get; }
@@ -154,18 +161,26 @@ namespace PS3Sharp.Cell.Spu
         internal CancellationTokenSource LocalCts { get; } = new();
         internal bool ShouldExit => LocalCts.IsCancellationRequested || (_ownerGroup != null && _ownerGroup.GroupCts.IsCancellationRequested);
 
-        // Allocate State
-        internal NativeMemoryHandle<SpuState> StateHandle { get; private set; } = new((nuint)sizeof(SpuState));
-        internal SpuState* State => StateHandle.NativePointer;
-
-        // Allocate local storage
-        internal const int LocalStorageSize = 256 * 1024;
-        internal const int LocalStorageMask = LocalStorageSize - 1;
-        internal NativeMemoryHandle<byte> LsHandle { get; private set; } = new(LocalStorageSize);
-        internal byte* LsPtr => LsHandle.NativePointer;
-
         internal ThreadStatus Status { get; private set; } = ThreadStatus.Stopped;
         internal MemoryManager MemoryManager { get; }
+
+        /// <summary>
+        /// Gets a pointer to the native SPU state.
+        /// </summary>
+        /// <remarks>
+        /// The native SpuState allocation remains valid for the lifetime
+        /// of the private NativeMemoryHandle, which remains valid for the lifetime of the SpuThread.
+        /// </remarks>
+        internal SpuState* State => _stateHandle.NativePointer;
+
+        /// <summary>
+        /// Gets a pointer to the native SPU local storage.
+        /// </summary>
+        /// <remarks>
+        /// The native local storage allocation remains valid for the lifetime
+        /// of the private NativeMemoryHandle, which remains valid for the lifetime of the SpuThread.
+        /// </remarks>
+        internal byte* LsPtr => _lsHandle.NativePointer;
 
         internal SpuThread(string name, uint id, uint groupID, SysSpu.SysSpuImage img, SysSpu.SysSpuThreadArgument arg, MemoryManager memoryManager, Lv2SpuThreadGroup ownerGroup, SysEventFlag sysEventFlag)
         {
@@ -205,14 +220,21 @@ namespace PS3Sharp.Cell.Spu
         {
             unsafe
             {
+                // SAFETY: The native SpuState memory remains valid for the lifetime of the SpuThread.
                 *State = default;
                 _lostReservationEvent.Reset();
 
                 // Default stack pointer
                 State->GPR[1].UInts[3] = 0x3FFF0;
 
+                // Load image to local storage
                 LoadImage();
-                SetArgs();
+
+                // Set args
+                State->GPR[3].ULongs[1] = Argument.Arg1;
+                State->GPR[4].ULongs[1] = Argument.Arg2;
+                State->GPR[5].ULongs[1] = Argument.Arg3;
+                State->GPR[6].ULongs[1] = Argument.Arg4;
 
                 State->PC = Image.Entry;
             }
@@ -249,6 +271,7 @@ namespace PS3Sharp.Cell.Spu
 
             unsafe
             {
+                // SAFETY: The native local storage memory remains valid for the lifetime of the SpuThread.
                 // Copy from src to SPU local storage buffer
                 Span<byte> dest = new(LsPtr + ls, size);
 
@@ -262,17 +285,6 @@ namespace PS3Sharp.Cell.Spu
                         dest.Fill((byte)src);
                         break;
                 }
-            }
-        }
-
-        internal void SetArgs()
-        {
-            unsafe
-            {
-                State->GPR[3].ULongs[1] = Argument.Arg1;
-                State->GPR[4].ULongs[1] = Argument.Arg2;
-                State->GPR[5].ULongs[1] = Argument.Arg3;
-                State->GPR[6].ULongs[1] = Argument.Arg4;
             }
         }
 
@@ -295,14 +307,34 @@ namespace PS3Sharp.Cell.Spu
             }
         }
 
+        /// <summary>
+        /// Reads a value of type <typeparamref name="T"/> from native local storage.
+        /// </summary>
+        /// <remarks>
+        /// The offset and size of <typeparamref name="T"/> must remain within the native local storage boundaries.
+        /// </remarks>
         internal T ReadStorage<T>(uint offset) where T : unmanaged 
         {
-            return Unsafe.ReadUnaligned<T>(LsPtr + offset);
+            unsafe
+            {
+                // SAFETY: The native local storage memory remains valid for the lifetime of the SpuThread.
+                return Unsafe.ReadUnaligned<T>(LsPtr + offset);
+            }
         }
 
+        /// <summary>
+        /// Writes a value of type <typeparamref name="T"/> to native local storage.
+        /// </summary>
+        /// <remarks>
+        /// The offset and size of <typeparamref name="T"/> must remain within the native local storage boundaries.
+        /// </remarks>
         internal void WriteStorage<T>(uint offset, T value) where T : unmanaged 
         {
-            Unsafe.WriteUnaligned(LsPtr + offset, value);
+            unsafe
+            {
+                // SAFETY: The native local storage memory remains valid for the lifetime of the SpuThread.
+                Unsafe.WriteUnaligned(LsPtr + offset, value);
+            }
         }
 
         internal SpuInstruction ReadInstruction()
@@ -499,12 +531,6 @@ namespace PS3Sharp.Cell.Spu
             }
         }
 
-        private unsafe Span<byte> GetStorageSpan(uint lsa, int size)
-        {
-            byte* nativeAddress = LsPtr + lsa;
-            return new(nativeAddress, size);
-        }
-
         internal void WriteInMbox(uint value)
         {
             _inMBox.Add(value);
@@ -527,6 +553,19 @@ namespace PS3Sharp.Cell.Spu
             return value;
         }
 
+        /// <summary>
+        /// Gets a span over the native local storage memory.
+        /// </summary>
+        /// <remarks>
+        /// The sum of <paramref name="lsa"/> and <paramref name="size"/> must not exceed
+        /// the native local storage boundaries.
+        /// </remarks>
+        private unsafe Span<byte> GetStorageSpan(uint lsa, int size)
+        {
+            byte* nativeAddress = LsPtr + lsa;
+            return new(nativeAddress, size);
+        }
+
         private void Put()
         {
             // transfers the number of bytes specified by the transfer size parameter from the 
@@ -535,6 +574,7 @@ namespace PS3Sharp.Cell.Spu
 
             unsafe
             {
+                // SAFETY: The native local storage memory remains valid for the lifetime of the SpuThread.
                 Span<byte> src = GetStorageSpan(_lsa, size);
                 MemoryManager.CopyBufferToVirtualMemory(src, _eal);
             }
@@ -550,6 +590,7 @@ namespace PS3Sharp.Cell.Spu
 
             unsafe
             {
+                // SAFETY: The native local storage memory remains valid for the lifetime of the SpuThread.
                 Span<byte> dst = GetStorageSpan(_lsa, size);
                 MemoryManager.CopyBufferFromVirtualMemory(_eal, dst);
             }
@@ -566,6 +607,7 @@ namespace PS3Sharp.Cell.Spu
 
             unsafe
             {
+                // SAFETY: The native local storage memory remains valid for the lifetime of the SpuThread.
                 Span<byte> src = GetStorageSpan(srcAddress, CacheLineSize);
                 success = MemoryManager.StoreConditional(destAddress, ID, src);
                 _atomicStat = success ? AtomicStat.PutllcSucceeded : AtomicStat.PutllcFailed;
@@ -585,6 +627,7 @@ namespace PS3Sharp.Cell.Spu
 
             unsafe
             {
+                // SAFETY: The native local storage memory remains valid for the lifetime of the SpuThread.
                 Span<byte> src = GetStorageSpan(srcAddress, CacheLineSize);
                 MemoryManager.CopyBufferToVirtualMemory(src, destAddress);
                 _atomicStat = AtomicStat.PutllucCompleted;
@@ -620,6 +663,7 @@ namespace PS3Sharp.Cell.Spu
 
             unsafe
             {
+                // SAFETY: The native local storage memory remains valid for the lifetime of the SpuThread.
                 Span<byte> dest = GetStorageSpan(destAddress, CacheLineSize);
                 MemoryManager.LoadAndReserve(srcAddress, ID, dest, _lostReservationEvent);
             }
@@ -660,17 +704,21 @@ namespace PS3Sharp.Cell.Spu
                 int size = entry.Size & 0x7FFF;
                 uint ea = entry.Ea;
 
-                Span<byte> buffer = GetStorageSpan(ls + (ea & 0xF), size);
+                unsafe
+                {
+                    // SAFETY: The native local storage memory remains valid for the lifetime of the SpuThread.
+                    Span<byte> buffer = GetStorageSpan(ls + (ea & 0xF), size);
 
-                if (toLs)
-                {
-                    // ea -> ls
-                    MemoryManager.CopyBufferFromVirtualMemory(ea, buffer);
-                }
-                else
-                {
-                    // ls -> ea
-                    MemoryManager.CopyBufferToVirtualMemory(buffer, ea);
+                    if (toLs)
+                    {
+                        // ea -> ls
+                        MemoryManager.CopyBufferFromVirtualMemory(ea, buffer);
+                    }
+                    else
+                    {
+                        // ls -> ea
+                        MemoryManager.CopyBufferToVirtualMemory(buffer, ea);
+                    }
                 }
 
                 // Advance and align ls
@@ -894,8 +942,8 @@ namespace PS3Sharp.Cell.Spu
 
         public void Dispose()
         {
-            StateHandle.Dispose();
-            LsHandle.Dispose();
+            _stateHandle.Dispose();
+            _lsHandle.Dispose();
         }
     }
 }
