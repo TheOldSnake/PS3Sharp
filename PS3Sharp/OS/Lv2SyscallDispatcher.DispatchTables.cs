@@ -30,6 +30,7 @@ namespace PS3Sharp.OS
                 [SyscallId.SysEventFlagDestroy] = SysEventFlagHandler.SysEventFlagDestroy,
                 [SyscallId.SysEventFlagSet] = SysEventFlagHandler.SysEventFlagSet,
                 [SyscallId.SysEventFlagWait] = SysEventFlagHandler.SysEventFlagWait,
+                [SyscallId.SysEventFlagTryWait] = SysEventFlagHandler.SysEventFlagTryWait,
                 [SyscallId.SysEventFlagClear] = SysEventFlagHandler.SysEventFlagClear,
 
                 [SyscallId.SysFsOpen] = SysFsHandler.SysFsOpen,

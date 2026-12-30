@@ -96,6 +96,26 @@ namespace PS3Sharp.OS.Lv2
             }
         }
 
+        internal ulong TryWait(SysEventFlagMode mode, ulong pattern, out ulong result)
+        {
+            result = 0;
+
+            if (Monitor.TryEnter(_lock))
+            {
+                if (IsSatisfied(mode, pattern))
+                {
+                    result = _value;
+                }
+
+                Monitor.Exit(_lock);
+                return CellOk;
+            }
+            else
+            {
+                return CellEBusy;
+            }
+        }
+
         private bool InterruptableWait(PpuThread ppu)
         {
             // Return true if the lock is acquired, false if the thread was interrupted

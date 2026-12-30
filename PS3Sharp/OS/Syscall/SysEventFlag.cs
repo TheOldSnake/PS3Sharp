@@ -70,6 +70,31 @@ namespace PS3Sharp.OS.Syscall
             return errorCode;
         }
 
+        internal ulong SysEventFlagTryWait(PpuThread ppu)
+        {
+            uint id = ppu.ReadArg<uint>(Arg0);
+            ulong bitPattern = ppu.ReadArg<ulong>(Arg1);
+            uint mode = ppu.ReadArg<uint>(Arg2);
+            GuestPtr<BigEndian<ulong>> resultPtr = ppu.ReadArg<GuestPtr<BigEndian<ulong>>>(Arg3);
+
+            //Console.WriteLine($"[{ppu.ThreadName}] sys_event_flag_trywait id = 0x{id:X8} mode = 0x{mode:X8} bp = 0x{bitPattern:X8}");
+
+            if (!TryGetEventFlag(id, out Lv2EventFlag? eventFlag))
+            {
+                return CellESrch;
+            }
+
+            ulong errorCode = eventFlag.TryWait((SysEventFlagMode)mode, bitPattern, out ulong result);
+
+            // is getting null supposed to happen?
+            if (errorCode == CellOk && !resultPtr.IsNullPtr)
+            {
+                _memoryManager.Write<BigEndian<ulong>>(resultPtr, result);
+            }
+
+            return errorCode;
+        }
+
         internal ulong SysEventFlagSet(PpuThread ppu)
         {
             uint id = ppu.ReadArg<uint>(Arg0);
