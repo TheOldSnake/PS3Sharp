@@ -942,6 +942,7 @@ namespace PS3Sharp.Cell.Rsx
         {
             // ensure that we're clearing the target buffer
             BindSurfaceA();
+            Renderer.SetScissorEnabled(true);
 
             uint value = fifo.ReadNextParameter();
             if (((value >> 4) & 0xF) != 0)

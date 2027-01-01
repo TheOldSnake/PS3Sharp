@@ -224,16 +224,12 @@ namespace PS3Sharp.Renderers.GLBackend
         {
             _state.ScissorX = x;
             _state.ScissorWidth = width;
-
-            GL.Scissor(_state.ScissorX, _state.ScissorY, _state.ScissorWidth, _state.ScissorHeight);
         }
 
         public void SetScissorVertical(int y, int height)
         {
             _state.ScissorY = y;
             _state.ScissorHeight = height;
-
-            GL.Scissor(_state.ScissorX, _state.ScissorY, _state.ScissorWidth, _state.ScissorHeight);
         }
 
         public void IndexBatchDraw(GcmPrimitive mode, int count, GcmIndexArrayType indexArrayType, ReadOnlySpan<byte> indices)
@@ -440,11 +436,25 @@ namespace PS3Sharp.Renderers.GLBackend
 
             GL.BindFramebuffer(FramebufferTarget.ReadFramebuffer, surface.FboHandle);
             GL.BindFramebuffer(FramebufferTarget.DrawFramebuffer, 0);
+            SetScissorEnabled(false);
 
             // TODO: Handle Pitch
 
             GL.BlitFramebuffer(0, 0, width, height, 0, 0, width, height, ClearBufferMask.ColorBufferBit, BlitFramebufferFilter.Nearest);
             _gameWindow.SwapBuffers();
+        }
+
+        public void SetScissorEnabled(bool enabled)
+        {
+            if (enabled)
+            {
+                GL.Enable(EnableCap.ScissorTest);
+                GL.Scissor(_state.ScissorX, _state.ScissorY, _state.ScissorWidth, _state.ScissorHeight);
+            }
+            else
+            {
+                GL.Disable(EnableCap.ScissorTest);
+            }
         }
 
         private void UploadTextureData<T>(PixelInternalFormat internalFormat, int width, int height, int pitchPixels,

@@ -63,6 +63,8 @@ namespace PS3Sharp.Renderers
 
         internal void SetDepthMask(bool mask);
 
+        internal void SetScissorEnabled(bool enabled);
+
         internal void SetScissorHorizontal(int x, int width);
 
         internal void SetScissorVertical(int y, int height);

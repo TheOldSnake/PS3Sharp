@@ -27,6 +27,7 @@ namespace PS3Sharp.Cell.Rsx
             //SetViewportTransforms(); // todo
 
             SetTextures();
+            Renderer.SetScissorEnabled(true);
         }
 
         internal void SetupRendererImmediateMode()
@@ -40,6 +41,7 @@ namespace PS3Sharp.Cell.Rsx
             //SetViewportTransforms(); // todo
 
             SetTextures();
+            Renderer.SetScissorEnabled(true);
         }
 
         internal void SetupShaders()
